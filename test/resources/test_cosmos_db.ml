@@ -415,3 +415,56 @@ let%expect_test "container errors" =
     Invalid Cosmos DB default TTL 0: must be -1 (no default) or at least 1 second
     ok
     |}]
+
+let%expect_test "expression account name" =
+  let db = Cosmos_db.Database.(build [ name "shop"; add_container orders ]) in
+  print_result
+    Cosmos_db.(
+      build
+        [
+          name_of (Parameter (Parameter.string "cosmosName"));
+          add_database (Result.get_ok db);
+        ]);
+  [%expect
+    {|
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "apiVersion": "2025-04-15",
+      "name": "[parameters('cosmosName')]",
+      "location": "[resourceGroup().location]",
+      "kind": "GlobalDocumentDB",
+      "properties": {
+        "databaseAccountOfferType": "Standard",
+        "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+        "locations": [
+          {
+            "locationName": "[resourceGroup().location]",
+            "failoverPriority": 0,
+            "isZoneRedundant": false
+          }
+        ],
+        "enableFreeTier": false
+      }
+    }
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases",
+      "apiVersion": "2025-04-15",
+      "name": "[concat(parameters('cosmosName'), '/shop')]",
+      "properties": { "resource": { "id": "shop" } }
+    }
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers",
+      "apiVersion": "2025-04-15",
+      "name": "[concat(parameters('cosmosName'), '/shop/orders')]",
+      "properties": {
+        "resource": {
+          "id": "orders",
+          "partitionKey": {
+            "paths": [ "/customerId" ],
+            "kind": "Hash",
+            "version": 2
+          }
+        }
+      }
+    }
+    |}]

@@ -8,7 +8,7 @@
     ]} *)
 
 type config = {
-  name : string option;
+  name : Azf.Name.t option;
   retention_days : int;
   daily_cap_gb : float option;
   location : Azf.Location.t option;
@@ -38,6 +38,13 @@ val build : (config -> config) list -> (t, Error.t) result
     Retention must be 30–730 days and a daily cap a positive finite number. *)
 
 val name : string -> config -> config
+(** A literal name, checked by {!validate_name} in {!build}. *)
+
+val name_of : Azf.Name.t -> config -> config
+(** A name that may be an expression, e.g. [name_of (Parameter site_name)]. Only
+    literal names are checked by {!validate_name}; Azure checks the others at
+    deployment time. *)
+
 val retention_days : int -> config -> config
 
 val daily_cap_gb : float -> config -> config

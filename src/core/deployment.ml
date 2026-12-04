@@ -73,7 +73,13 @@ let all_parameters (d : t) =
   in
   List.fold_left add []
     (d.parameters
-    @ List.concat_map (fun (r : Arm_resource.t) -> r.parameters) d.resources
+    @ List.concat_map
+        (fun (r : Arm_resource.t) ->
+          List.concat_map
+            (fun id -> Arm_expression.parameters (Resource_id id))
+            (r.id :: r.depends_on)
+          @ r.parameters)
+        d.resources
     @ List.concat_map
         (fun (o : Output.t) -> Arm_expression.parameters o.value)
         d.outputs)

@@ -10,6 +10,16 @@ type t =
   | Property of t * string
   | Call of string * t list
 
+let rec of_name : Name.t -> t = function
+  | Literal s -> String s
+  | Parameter p -> Parameter p
+  | Variables v -> Variables v
+  | Concat names -> Concat (List.map of_name names)
+  | Call (f, names) -> Call (f, List.map of_name names)
+  | Property (name, prop) -> Property (of_name name, prop)
+
+let segments id = List.map of_name (Resource_id.segments id)
+
 let resource_ids e =
   let add ids id =
     if List.exists (Resource_id.equal id) ids then ids else id :: ids
@@ -29,8 +39,9 @@ let parameters e =
     else p :: params
   in
   let rec collect params = function
-    | String _ | Int _ | Bool _ | Variables _ | Resource_id _ | Reference _ ->
-        params
+    | String _ | Int _ | Bool _ | Variables _ -> params
+    | Resource_id id | Reference id ->
+        List.fold_left collect params (segments id)
     | Parameter p -> add params p
     | Property (e, _) -> collect params e
     | Concat es | Call (_, es) -> List.fold_left collect params es
@@ -41,12 +52,11 @@ let resource_group_location = Property (Call ("resourceGroup", []), "location")
 let quote s = "'" ^ String.concat "''" (String.split_on_char '\'' s) ^ "'"
 let call name args = name ^ "(" ^ String.concat ", " args ^ ")"
 
-let resource_id_call id =
+let rec resource_id_call id =
   call "resourceId"
-    (quote (Resource_id.type_name id)
-    :: List.map quote (String.split_on_char '/' (Resource_id.name id)))
+    (quote (Resource_id.type_name id) :: List.map inner (segments id))
 
-let rec inner = function
+and inner = function
   | String s -> quote s
   | Int i -> string_of_int i
   | Bool b -> call (string_of_bool b) []
@@ -62,6 +72,8 @@ let to_string = function
   | String s when String.length s > 0 && s.[0] = '[' -> "[" ^ s
   | String s -> s
   | e -> "[" ^ inner e ^ "]"
+
+let name_to_string name = to_string (of_name name)
 
 let yojson_of_t = function
   | Int i -> `Int i

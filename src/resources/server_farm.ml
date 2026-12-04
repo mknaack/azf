@@ -50,7 +50,7 @@ module Os = struct
 end
 
 type config = {
-  name : string option;
+  name : Name.t option;
   sku : Sku.t;
   os : Os.t;
   capacity : int;
@@ -59,7 +59,7 @@ type config = {
   depends_on : Resource_id.t list;
 }
 
-type state = { farm_name : string; config : config }
+type state = { farm_name : Name.t; config : config }
 type t = state Resource.t
 
 let type_name = "Microsoft.Web/serverfarms"
@@ -86,7 +86,8 @@ let validate_name name =
     Ok name
   else Error (Error.Server_farm (Invalid_name name))
 
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let sku sku c = { c with sku }
 let os os c = { c with os }
 let capacity capacity c = { c with capacity }
@@ -94,7 +95,7 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
-let resource_id t = Resource_id.make ~type_name (Resource.state t).farm_name
+let resource_id t = Resource_id.of_name ~type_name (Resource.state t).farm_name
 let is_linux t = (Resource.state t).config.os = Os.Linux
 
 type properties = { reserved : bool } [@@deriving yojson_of]
@@ -104,9 +105,8 @@ let arm_resource { farm_name; config = c } ~location : Arm_resource.t =
     Option.fold ~none:location ~some:Location.to_expression c.location
   in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name farm_name;
     api_version;
-    name = farm_name;
     location = Some location;
     tags = c.tags;
     sku =
@@ -133,7 +133,7 @@ let build transformers =
         (fun farm_name ->
           let state = { farm_name; config } in
           Resource.make state (emit state))
-        (validate_name name)
+        (Name.check_literal validate_name name)
 
 let to_arm_resource t =
   arm_resource (Resource.state t)

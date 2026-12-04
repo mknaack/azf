@@ -50,7 +50,9 @@ module Arm = struct
     | Duplicate_resource id ->
         Printf.sprintf "Resource %s %S is added more than once"
           (Azf.Resource_id.type_name id)
-          (Azf.Resource_id.name id)
+          (let name = Azf.Resource_id.name id in
+           Option.value (Azf.Name.literal name)
+             ~default:(Azf.Arm_expression.name_to_string name))
 end
 
 module Log_analytics = struct

@@ -13,7 +13,7 @@
     {!Web_app.app_insights}. *)
 
 type config = {
-  name : string option;
+  name : Azf.Name.t option;
   workspace : Log_analytics.t option;
   sampling_percentage : float option;
   disable_ip_masking : bool;
@@ -45,6 +45,13 @@ val build : (config -> config) list -> (t, Error.t) result
     100. *)
 
 val name : string -> config -> config
+(** A literal name, checked by {!validate_name} in {!build}. *)
+
+val name_of : Azf.Name.t -> config -> config
+(** A name that may be an expression, e.g. [name_of (Parameter site_name)]. Only
+    literal names are checked by {!validate_name}; Azure checks the others at
+    deployment time. *)
+
 val workspace : Log_analytics.t -> config -> config
 
 val sampling_percentage : float -> config -> config

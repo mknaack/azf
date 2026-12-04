@@ -2,9 +2,9 @@
     these. *)
 
 type t = {
-  type_name : string;  (** e.g. ["Microsoft.Storage/storageAccounts"] *)
+  id : Resource_id.t;
+      (** The resource's type and name, emitted as [type] and [name]. *)
   api_version : string;
-  name : string;
   location : Arm_expression.t option;
   tags : (string * string) list;
   sku : Sku.t option;
@@ -16,11 +16,13 @@ type t = {
           [dependsOn]. *)
   parameters : Parameter.t list;
       (** Parameters used in this resource's expressions. Not emitted;
-          {!Deployment.to_string} adds them to the template. *)
+          {!Deployment.to_string} adds them, and those used in [id]'s name, to
+          the template. *)
   properties : Yojson.Safe.t;
 }
 
 val resource_id : t -> Resource_id.t
+(** [t.id] *)
 
 val yojson_of_t : t -> Yojson.Safe.t
 (** Empty [tags], [dependsOn] and unset options are omitted. *)

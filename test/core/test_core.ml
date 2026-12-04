@@ -56,9 +56,8 @@ let%expect_test "resource id equality" =
 
 let minimal_resource : Arm_resource.t =
   {
-    type_name = "Microsoft.Web/serverfarms";
+    id = Resource_id.make ~type_name:"Microsoft.Web/serverfarms" "myplan";
     api_version = "2022-09-01";
-    name = "myplan";
     location = None;
     tags = [];
     sku = None;
@@ -109,7 +108,9 @@ let%expect_test "full resource" =
 
 let%expect_test "resource id of resource" =
   let id = Arm_resource.resource_id minimal_resource in
-  print_endline (Resource_id.type_name id ^ " " ^ Resource_id.name id);
+  print_endline
+    (Resource_id.type_name id ^ " "
+    ^ Arm_expression.name_to_string (Resource_id.name id));
   [%expect {| Microsoft.Web/serverfarms myplan |}]
 
 let%expect_test "empty deployment" =
@@ -135,7 +136,12 @@ let%expect_test "deployment with parameters, resources and outputs" =
         Deployment.add_parameter (Parameter.bool ~default:true "enabled");
         Deployment.add_parameter (Parameter.int "port");
         Deployment.add_resources [ minimal_resource ];
-        Deployment.add_resource { minimal_resource with name = "second" };
+        Deployment.add_resource
+          {
+            minimal_resource with
+            id =
+              Resource_id.make ~type_name:"Microsoft.Web/serverfarms" "second";
+          };
         Deployment.add_output
           (Output.string "host" (Property (Reference site, "defaultHostName")));
         Deployment.add_output
@@ -327,4 +333,151 @@ let%expect_test "locations" =
     usdodcentral
     austriaeast
     [parameters('location')]
+    |}]
+
+let site_name = Parameter.string "siteName"
+
+let%expect_test "expression names in resource ids" =
+  let by_param =
+    Resource_id.of_name ~type_name:"Microsoft.Web/sites" (Parameter site_name)
+  in
+  print_expr (Resource_id by_param);
+  print_expr
+    (Resource_id
+       (Resource_id.child
+          (Resource_id.of_name ~type_name:"Microsoft.Network/privateEndpoints"
+             (Concat [ Parameter site_name; Literal "-pe" ]))
+          ~type_name:"Microsoft.Network/privateEndpoints/privateDnsZoneGroups"
+          (Literal "default")));
+  print_expr (Reference by_param);
+  [%expect
+    {|
+    [resourceId('Microsoft.Web/sites', parameters('siteName'))]
+    [resourceId('Microsoft.Network/privateEndpoints/privateDnsZoneGroups', concat(parameters('siteName'), '-pe'), 'default')]
+    [reference(resourceId('Microsoft.Web/sites', parameters('siteName')))]
+    |}]
+
+let%expect_test "full names join segments with /" =
+  let print id =
+    print_endline (Arm_expression.name_to_string (Resource_id.name id))
+  in
+  let account =
+    Resource_id.of_name ~type_name:"Microsoft.DocumentDB/databaseAccounts"
+      (Parameter (Parameter.string "account"))
+  in
+  let db =
+    Resource_id.child account
+      ~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"
+      (Literal "shop")
+  in
+  print account;
+  print db;
+  print
+    (Resource_id.child db
+       ~type_name:
+         "Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers"
+       (Literal "orders"));
+  print (Resource_id.make ~type_name:"Microsoft.Web/sites/config" "myapp/web");
+  [%expect
+    {|
+    [parameters('account')]
+    [concat(parameters('account'), '/shop')]
+    [concat(parameters('account'), '/shop/orders')]
+    myapp/web
+    |}]
+
+let%expect_test "expression resource id equality" =
+  let id name = Resource_id.of_name ~type_name:"Microsoft.Web/sites" name in
+  Printf.printf "%b %b %b %b\n"
+    (Resource_id.equal (id (Parameter site_name)) (id (Parameter site_name)))
+    (Resource_id.equal (id (Parameter site_name))
+       (id (Parameter (Parameter.string "other"))))
+    (Resource_id.equal (id (Literal "a/b"))
+       (Resource_id.make ~type_name:"Microsoft.Web/sites" "a/b"))
+    (Resource_id.equal (id (Literal "siteName")) (id (Parameter site_name)));
+  [%expect {| true false true false |}]
+
+let%expect_test "parameters in names are added and drive dependsOn" =
+  let plan_name = Parameter.string ~description:"Plan name" "planName" in
+  let plan_id =
+    Resource_id.of_name ~type_name:"Microsoft.Web/serverfarms"
+      (Parameter plan_name)
+  in
+  let plan = { minimal_resource with id = plan_id } in
+  let site =
+    {
+      minimal_resource with
+      id =
+        Resource_id.of_name ~type_name:"Microsoft.Web/sites"
+          (Parameter site_name);
+      references = [ plan_id ];
+    }
+  in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build [ Deployment.add_resources [ plan; site ] ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "planName": {
+          "type": "string",
+          "metadata": { "description": "Plan name" }
+        },
+        "siteName": { "type": "string" }
+      },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "[parameters('planName')]",
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "[parameters('siteName')]",
+          "dependsOn": [
+            "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+          ],
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
+let%expect_test "parameters in explicit dependencies are added" =
+  let vnet =
+    Resource_id.of_name ~type_name:"Microsoft.Network/virtualNetworks"
+      (Parameter (Parameter.string "vnetName"))
+  in
+  let d =
+    Deployment.build
+      [
+        Deployment.add_resource { minimal_resource with depends_on = [ vnet ] };
+      ]
+  in
+  print_endline (Deployment.to_string d);
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "vnetName": { "type": "string" } },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "myplan",
+          "dependsOn": [
+            "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+          ],
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
     |}]

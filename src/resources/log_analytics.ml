@@ -2,7 +2,7 @@ open Ppx_yojson_conv_lib.Yojson_conv.Primitives
 open Azf
 
 type config = {
-  name : string option;
+  name : Name.t option;
   retention_days : int;
   daily_cap_gb : float option;
   location : Location.t option;
@@ -10,7 +10,7 @@ type config = {
   depends_on : Resource_id.t list;
 }
 
-type state = { workspace_name : string; config : config }
+type state = { workspace_name : Name.t; config : config }
 type t = state Resource.t
 
 let type_name = "Microsoft.OperationalInsights/workspaces"
@@ -55,7 +55,8 @@ let validate_daily_cap = function
   | _ -> Ok ()
 
 let ( let* ) = Result.bind
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let retention_days retention_days c = { c with retention_days }
 let daily_cap_gb gb c = { c with daily_cap_gb = Some gb }
 let location location c = { c with location = Some location }
@@ -64,7 +65,7 @@ let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
 
 let resource_id t =
-  Resource_id.make ~type_name (Resource.state t).workspace_name
+  Resource_id.of_name ~type_name (Resource.state t).workspace_name
 
 let customer_id t =
   Arm_expression.Property (Reference (resource_id t), "customerId")
@@ -87,9 +88,8 @@ let arm_resource { workspace_name; config = c } ~location : Arm_resource.t =
     Option.fold ~none:location ~some:Location.to_expression c.location
   in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name workspace_name;
     api_version;
-    name = workspace_name;
     location = Some location;
     tags = c.tags;
     sku = None;
@@ -114,7 +114,7 @@ let build transformers =
   let* name =
     Option.to_result ~none:(Error.Log_analytics Missing_name) config.name
   in
-  let* workspace_name = validate_name name in
+  let* workspace_name = Name.check_literal validate_name name in
   let* _ = validate_retention config.retention_days in
   let* () = validate_daily_cap config.daily_cap_gb in
   let state = { workspace_name; config } in

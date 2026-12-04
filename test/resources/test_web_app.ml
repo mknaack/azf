@@ -89,7 +89,10 @@ let%expect_test "validation" =
   ]
   |> List.iter (function
     | Ok app ->
-        print_endline ("ok " ^ Resource_id.name (Web_app.resource_id app))
+        print_endline
+          ("ok "
+          ^ Arm_expression.name_to_string
+              (Resource_id.name (Web_app.resource_id app)))
     | Error e -> print_endline (Error.to_string e));
   [%expect
     {|
@@ -316,3 +319,66 @@ let%expect_test "secret settings and parameters become template parameters" =
       "outputs": {}
     }
     |}]
+
+let%expect_test "expression names skip validation and keep dependencies" =
+  let plan_name = Parameter.string "planName" in
+  let site_name = Parameter.string "siteName" in
+  let result =
+    let ( let* ) = Result.bind in
+    let* plan = Server_farm.(build [ name_of (Parameter plan_name) ]) in
+    let* app =
+      Web_app.(
+        build
+          [
+            name_of (Concat [ Parameter site_name; Literal "-web" ]);
+            service_plan plan;
+          ])
+    in
+    Arm.(build [ add_resource plan; add_resource app ])
+  in
+  print_endline (Deployment.to_string (Result.get_ok result));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "planName": { "type": "string" },
+        "siteName": { "type": "string" }
+      },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "[parameters('planName')]",
+          "location": "[resourceGroup().location]",
+          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "kind": "app",
+          "properties": { "reserved": false }
+        },
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "[concat(parameters('siteName'), '-web')]",
+          "location": "[resourceGroup().location]",
+          "kind": "app",
+          "dependsOn": [
+            "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]"
+          ],
+          "properties": {
+            "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('planName'))]",
+            "httpsOnly": true,
+            "siteConfig": { "alwaysOn": false, "minTlsVersion": "1.2" }
+          }
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
+let%expect_test "literal names are still validated" =
+  (match Web_app.(build [ name_of (Literal "-bad-") ]) with
+  | Ok _ -> print_endline "ok"
+  | Error e -> print_endline (Error.to_string e));
+  [%expect
+    {| Invalid web app name "-bad-": must be 2-60 characters, letters, digits and hyphens only, not starting or ending with a hyphen |}]

@@ -29,7 +29,8 @@ val to_string : t -> string
     keep the order they were added in. Each resource's [dependsOn] gets its
     {!Arm_resource.t.references} that are also in this deployment. The
     [parameters] block holds the added parameters followed by those used by
-    resources and outputs; when two share a name, the first one wins. *)
+    resources (including their names) and outputs; when two share a name, the
+    first one wins. *)
 
 val write_file : string -> t -> unit
 (** [write_file path d] writes {!to_string}[ d] to [path], e.g. for

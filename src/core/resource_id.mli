@@ -1,5 +1,9 @@
 (** Typed reference to an ARM resource, used for [dependsOn] and [resourceId()]
-    expressions instead of raw strings. *)
+    expressions instead of raw strings.
+
+    A resource id has one name segment per level, e.g. a Cosmos DB container has
+    the account, database and container names. Each segment is a {!Name.t}, so
+    it can be a literal or an expression. *)
 
 type t
 
@@ -9,6 +13,23 @@ val make : type_name:string -> string -> t
     resources use the full ["parent/child"] name, which becomes one
     [resourceId()] argument per segment. *)
 
+val of_name : type_name:string -> Name.t -> t
+(** A literal name is split on ["/"] like {!make}; an expression is one segment,
+    e.g. [of_name ~type_name:"Microsoft.Web/sites" (Parameter site)] is
+    [resourceId('Microsoft.Web/sites', parameters('siteName'))]. *)
+
+val child : t -> type_name:string -> Name.t -> t
+(** [child parent ~type_name name] adds a segment to [parent], e.g. a SQL
+    database of a Cosmos DB account with
+    [~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"]. *)
+
 val type_name : t -> string
-val name : t -> string
+val segments : t -> Name.t list
+
+val name : t -> Name.t
+(** The full resource name, with segments joined by ["/"]: a [Literal] when all
+    segments are literal, otherwise a [Concat], e.g.
+    [[concat(parameters('account'), '/shop')]]. *)
+
 val equal : t -> t -> bool
+(** Same type and segments ({!Name.equal}). *)

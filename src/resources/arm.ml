@@ -18,12 +18,18 @@ let add_arm_resource r = add_emit (fun ~location:_ -> [ r ])
 let add_parameter p c = { c with parameters = c.parameters @ [ p ] }
 let add_output o c = { c with outputs = c.outputs @ [ o ] }
 
-(* ARM resource types and names are case-insensitive. Names are always literal
-   (a name starting with "[" is escaped when serialized). *)
-let same_resource a b =
+(* ARM resource types and literal names are case-insensitive. Expression names
+   are only known at deployment time, so they are compared exactly. *)
+let same_name a b =
   let lower = String.lowercase_ascii in
-  lower (Resource_id.type_name a) = lower (Resource_id.type_name b)
-  && lower (Resource_id.name a) = lower (Resource_id.name b)
+  match (Name.literal a, Name.literal b) with
+  | Some a, Some b -> lower a = lower b
+  | _ -> Name.equal a b
+
+let same_resource a b =
+  String.lowercase_ascii (Resource_id.type_name a)
+  = String.lowercase_ascii (Resource_id.type_name b)
+  && same_name (Resource_id.name a) (Resource_id.name b)
 
 let rec first_duplicate = function
   | [] -> None

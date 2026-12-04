@@ -18,7 +18,7 @@ module Runtime = struct
 end
 
 type config = {
-  name : string option;
+  name : Name.t option;
   service_plan : Server_farm.t option;
   https_only : bool;
   always_on : bool;
@@ -29,7 +29,7 @@ type config = {
   depends_on : Resource_id.t list;
 }
 
-type state = { app_name : string; plan : Server_farm.t; config : config }
+type state = { app_name : Name.t; plan : Server_farm.t; config : config }
 type t = state Resource.t
 
 let type_name = "Microsoft.Web/sites"
@@ -69,7 +69,8 @@ let check_runtime plan = function
       Error (Error.Web_app (Python_requires_linux version))
   | _ -> Ok ()
 
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let service_plan plan c = { c with service_plan = Some plan }
 let https_only https_only c = { c with https_only }
 let always_on always_on c = { c with always_on }
@@ -95,7 +96,7 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
-let resource_id t = Resource_id.make ~type_name (Resource.state t).app_name
+let resource_id t = Resource_id.of_name ~type_name (Resource.state t).app_name
 
 let default_host_name t =
   Arm_expression.Property (Reference (resource_id t), "defaultHostName")
@@ -167,9 +168,8 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
     location :: Resource_id plan_id :: List.map snd c.app_settings
   in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name app_name;
     api_version;
-    name = app_name;
     location = Some location;
     tags = c.tags;
     sku = None;
@@ -197,7 +197,7 @@ let emit state ~location = [ arm_resource state ~location ]
 let build transformers =
   let config = List.fold_left (fun c f -> f c) default transformers in
   let* name = Option.to_result ~none:(Error.Web_app Missing_name) config.name in
-  let* app_name = validate_name name in
+  let* app_name = Name.check_literal validate_name name in
   let* plan =
     Option.to_result ~none:(Error.Web_app Missing_service_plan)
       config.service_plan

@@ -80,7 +80,9 @@ let%expect_test "name validation" =
   |> List.iter (function
     | Ok account ->
         print_endline
-          ("ok " ^ Resource_id.name (Storage_account.resource_id account))
+          ("ok "
+          ^ Arm_expression.name_to_string
+              (Resource_id.name (Storage_account.resource_id account)))
     | Error e -> print_endline (Error.to_string e));
   [%expect
     {|
