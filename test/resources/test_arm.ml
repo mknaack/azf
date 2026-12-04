@@ -220,7 +220,8 @@ let%expect_test "expression names are compared exactly" =
   in
   print (build_storage [ Parameter p; Concat [ Parameter p; Literal "x" ] ]);
   print (build_storage [ Parameter p; Parameter p ]);
-  [%expect {|
+  [%expect
+    {|
     ok
     Resource Microsoft.Storage/storageAccounts "[parameters('name')]" is added more than once
     |}]

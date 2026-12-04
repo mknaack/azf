@@ -416,7 +416,8 @@ let%expect_test "parameters in names are added and drive dependsOn" =
   print_endline
     (Deployment.to_string
        (Deployment.build [ Deployment.add_resources [ plan; site ] ]));
-  [%expect {|
+  [%expect
+    {|
     {
       "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
       "contentVersion": "1.0.0.0",

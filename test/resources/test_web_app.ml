@@ -337,7 +337,8 @@ let%expect_test "expression names skip validation and keep dependencies" =
     Arm.(build [ add_resource plan; add_resource app ])
   in
   print_endline (Deployment.to_string (Result.get_ok result));
-  [%expect {|
+  [%expect
+    {|
     {
       "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
       "contentVersion": "1.0.0.0",
@@ -379,4 +380,5 @@ let%expect_test "literal names are still validated" =
   (match Web_app.(build [ name_of (Literal "-bad-") ]) with
   | Ok _ -> print_endline "ok"
   | Error e -> print_endline (Error.to_string e));
-  [%expect {| Invalid web app name "-bad-": must be 2-60 characters, letters, digits and hyphens only, not starting or ending with a hyphen |}]
+  [%expect
+    {| Invalid web app name "-bad-": must be 2-60 characters, letters, digits and hyphens only, not starting or ending with a hyphen |}]

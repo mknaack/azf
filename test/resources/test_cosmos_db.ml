@@ -425,7 +425,8 @@ let%expect_test "expression account name" =
           name_of (Parameter (Parameter.string "cosmosName"));
           add_database (Result.get_ok db);
         ]);
-  [%expect {|
+  [%expect
+    {|
     {
       "type": "Microsoft.DocumentDB/databaseAccounts",
       "apiVersion": "2025-04-15",

@@ -41,9 +41,9 @@ val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)
 
 val name_of : Azf.Name.t -> config -> config
-(** A name that may be an expression, e.g. [name_of (Parameter site_name)].
-    Only literal names are checked by {!validate_name}; Azure checks the
-    others at deployment time. *)
+(** A name that may be an expression, e.g. [name_of (Parameter site_name)]. Only
+    literal names are checked by {!validate_name}; Azure checks the others at
+    deployment time. *)
 
 val retention_days : int -> config -> config
 
