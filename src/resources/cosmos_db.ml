@@ -331,6 +331,7 @@ let child ~id ~parent properties : Arm_resource.t =
     depends_on = [];
     references = [ parent ];
     parameters = [];
+    variables = [];
     properties;
   }
 
@@ -391,6 +392,7 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
     depends_on = c.depends_on;
     references = Arm_expression.resource_ids location;
     parameters = Arm_expression.parameters location;
+    variables = Arm_expression.variables location;
     properties =
       yojson_of_properties
         {

@@ -18,6 +18,9 @@ type t = {
       (** Parameters used in this resource's expressions. Not emitted;
           {!Deployment.to_string} adds them, and those used in [id]'s name, to
           the template. *)
+  variables : Variable.t list;
+      (** Variables used in this resource's expressions, added to the template
+          like {!parameters}. *)
   properties : Yojson.Safe.t;
 }
 

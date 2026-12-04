@@ -177,6 +177,7 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
     depends_on = c.depends_on;
     references = List.concat_map Arm_expression.resource_ids expressions;
     parameters = List.concat_map Arm_expression.parameters expressions;
+    variables = List.concat_map Arm_expression.variables expressions;
     properties =
       yojson_of_properties
         {

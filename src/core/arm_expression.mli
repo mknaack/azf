@@ -5,7 +5,8 @@ type t =
   | Int of int
   | Bool of bool
   | Parameter of Parameter.t  (** [parameters('name')] *)
-  | Variables of string  (** [variables('name')] *)
+  | Variable of variable
+      (** [variables('name')], declared in the template's [variables] block. *)
   | Concat of t list  (** [concat(a, b, ...)] *)
   | Resource_id of Resource_id.t
       (** [resourceId('type', 'name')], one argument per name segment. *)
@@ -13,7 +14,11 @@ type t =
   | Property of t * string  (** [expr.property] *)
   | Call of string * t list  (** Any other template function. *)
 
+and variable = { name : string; value : t }
+(** See {!Variable}. *)
+
 val of_name : Name.t -> t
+val of_name_variable : Name.variable -> variable
 
 val resource_ids : t -> Resource_id.t list
 (** Every resource referenced by [Resource_id] or [Reference], in order, without
@@ -21,7 +26,12 @@ val resource_ids : t -> Resource_id.t list
 
 val parameters : t -> Parameter.t list
 (** Every parameter used, including those in resource id names, in order,
-    without duplicate names. *)
+    without duplicate names. Not those in variable values:
+    {!Deployment.to_string} adds those for the variables it declares. *)
+
+val variables : t -> variable list
+(** Every variable used directly, in order, without duplicate names. Variables
+    used by their values are not included; {!Deployment.to_string} adds them. *)
 
 val resource_group_location : t
 (** [resourceGroup().location] *)
