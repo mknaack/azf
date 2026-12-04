@@ -11,7 +11,8 @@ val resource_ids : t -> Resource_id.t list
 (** The user-assigned identities. {!Deployment.to_string} adds the ones in the
     same deployment to [dependsOn]. *)
 
-val yojson_of_t : t -> Yojson.Safe.t
-(** e.g.
+val yojson_of_t : resource_type:string -> t -> Yojson.Safe.t
+(** The combined type is ["SystemAssigned, UserAssigned"], or
+    ["SystemAssigned,UserAssigned"] for [Microsoft.DocumentDB] resources, e.g.
     [{"type": "UserAssigned", "userAssignedIdentities": {"[resourceId(...)]":
      {}}}] *)

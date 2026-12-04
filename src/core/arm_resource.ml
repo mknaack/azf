@@ -31,10 +31,6 @@ type t = {
   properties : json;
 }
 
-type identity = Identity.t
-
-let yojson_of_identity = Identity.yojson_of_t
-
 type template_resource = {
   condition : Arm_expression.t option; [@yojson.option]
   type_name : string; [@key "type"]
@@ -45,7 +41,7 @@ type template_resource = {
   tags : tags; [@yojson_drop_if is_empty]
   sku : Sku.t option; [@yojson.option]
   kind : string option; [@yojson.option]
-  identity : identity option; [@yojson.option]
+  identity : json option; [@yojson.option]
   depends_on : dependency list; [@key "dependsOn"] [@yojson_drop_if is_empty]
   properties : json;
 }
@@ -66,7 +62,10 @@ let yojson_of_t (t : t) =
       tags = t.tags;
       sku = t.sku;
       kind = t.kind;
-      identity = t.identity;
+      identity =
+        Option.map
+          (Identity.yojson_of_t ~resource_type:(Resource_id.type_name t.id))
+          t.identity;
       depends_on = t.depends_on;
       properties = t.properties;
     }

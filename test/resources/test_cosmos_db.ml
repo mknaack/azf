@@ -476,7 +476,7 @@ let%expect_test "condition applies to databases and containers" =
       [
         name "mycosmos";
         condition (Parameter (Parameter.bool "deployCosmos"));
-        identity None_;
+        identity (System_and_user_assigned []);
         add_database (Result.get_ok db);
       ])
   |> Result.get_ok |> Cosmos_db.to_arm_resources
@@ -485,11 +485,14 @@ let%expect_test "condition applies to databases and containers" =
         (Resource_id.type_name r.id)
         (Option.fold ~none:"-" ~some:Arm_expression.to_string r.condition)
         (Option.fold ~none:"-"
-           ~some:(fun i -> Yojson.Safe.to_string (Identity.yojson_of_t i))
+           ~some:(fun i ->
+             Yojson.Safe.to_string
+               (Identity.yojson_of_t
+                  ~resource_type:"Microsoft.DocumentDB/databaseAccounts" i))
            r.identity));
   [%expect
     {|
-    Microsoft.DocumentDB/databaseAccounts [parameters('deployCosmos')] {"type":"None"}
+    Microsoft.DocumentDB/databaseAccounts [parameters('deployCosmos')] {"type":"SystemAssigned,UserAssigned"}
     Microsoft.DocumentDB/databaseAccounts/sqlDatabases [parameters('deployCosmos')] -
     Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers [parameters('deployCosmos')] -
     |}]
