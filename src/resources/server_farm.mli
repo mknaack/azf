@@ -35,7 +35,7 @@ module Os : sig
 end
 
 type config = {
-  name : string option;
+  name : Azf.Name.t option;
   sku : Sku.t;
   os : Os.t;
   capacity : int;
@@ -64,6 +64,12 @@ val build : (config -> config) list -> (t, Error.t) result
     [capacity] must be at least 1. *)
 
 val name : string -> config -> config
+(** A literal name, checked by {!validate_name} in {!build}. *)
+
+val name_of : Azf.Name.t -> config -> config
+(** A name that may be an expression, e.g. [name_of (Parameter site_name)].
+    Only literal names are checked by {!validate_name}; Azure checks the
+    others at deployment time. *)
 val sku : Sku.t -> config -> config
 val os : Os.t -> config -> config
 

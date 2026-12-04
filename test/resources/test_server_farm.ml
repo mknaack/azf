@@ -67,7 +67,10 @@ let%expect_test "validation" =
   ]
   |> List.iter (function
     | Ok farm ->
-        print_endline ("ok " ^ Resource_id.name (Server_farm.resource_id farm))
+        print_endline
+          ("ok "
+          ^ Arm_expression.name_to_string
+              (Resource_id.name (Server_farm.resource_id farm)))
     | Error e -> print_endline (Error.to_string e));
   [%expect
     {|

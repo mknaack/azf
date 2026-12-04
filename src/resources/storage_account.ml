@@ -47,7 +47,7 @@ module Access_tier = struct
 end
 
 type config = {
-  name : string option;
+  name : Name.t option;
   sku : Sku.t;
   kind : Kind.t;
   access_tier : Access_tier.t;
@@ -57,7 +57,7 @@ type config = {
   depends_on : Resource_id.t list;
 }
 
-type state = { account_name : string; config : config }
+type state = { account_name : Name.t; config : config }
 type t = state Resource.t
 
 let type_name = "Microsoft.Storage/storageAccounts"
@@ -85,7 +85,8 @@ let validate_name name =
   then Ok name
   else Error (Error.Storage_account (Invalid_name name))
 
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let sku sku c = { c with sku }
 let kind kind c = { c with kind }
 let access_tier access_tier c = { c with access_tier }
@@ -95,7 +96,7 @@ let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
 let account_name t = (Resource.state t).account_name
-let resource_id t = Resource_id.make ~type_name (account_name t)
+let resource_id t = Resource_id.of_name ~type_name (account_name t)
 
 let primary_endpoint t endpoint =
   Arm_expression.Property
@@ -112,7 +113,7 @@ let connection_string t =
   Arm_expression.Concat
     [
       String "DefaultEndpointsProtocol=https;AccountName=";
-      String (account_name t);
+      Arm_expression.of_name (account_name t);
       String ";AccountKey=";
       Property (keys, "keys[0].value");
       String ";EndpointSuffix=";
@@ -131,9 +132,8 @@ let arm_resource { account_name; config = c } ~location : Arm_resource.t =
     Option.fold ~none:location ~some:Location.to_expression c.location
   in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name account_name;
     api_version;
-    name = account_name;
     location = Some location;
     tags = c.tags;
     sku = Some (Azf.Sku.make (Sku.to_string c.sku));
@@ -161,7 +161,7 @@ let build transformers =
         (fun account_name ->
           let state = { account_name; config } in
           Resource.make state (emit state))
-        (validate_name name)
+        (Name.check_literal validate_name name)
 
 let to_arm_resource t =
   arm_resource (Resource.state t)

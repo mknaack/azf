@@ -15,9 +15,8 @@ let yojson_of_dependency id = Arm_expression.(yojson_of_t (Resource_id id))
 let is_empty = function [] -> true | _ :: _ -> false
 
 type t = {
-  type_name : string;
+  id : Resource_id.t;
   api_version : string;
-  name : string;
   location : Arm_expression.t option;
   tags : tags;
   sku : Sku.t option;
@@ -44,9 +43,9 @@ type template_resource = {
 let yojson_of_t (t : t) =
   yojson_of_template_resource
     {
-      type_name = t.type_name;
+      type_name = Resource_id.type_name t.id;
       api_version = t.api_version;
-      name = String t.name;
+      name = Arm_expression.of_name (Resource_id.name t.id);
       location = t.location;
       tags = t.tags;
       sku = t.sku;
@@ -55,5 +54,5 @@ let yojson_of_t (t : t) =
       properties = t.properties;
     }
 
-let resource_id (t : t) = Resource_id.make ~type_name:t.type_name t.name
+let resource_id (t : t) = t.id
 let to_string t = Yojson.Safe.pretty_to_string (yojson_of_t t)

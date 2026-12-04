@@ -75,7 +75,7 @@ let%expect_test "without a location, resources use the resource group's" =
      let custom : Arm_resource.t =
        {
          (Storage_account.to_arm_resource storage) with
-         name = "custom";
+         id = Resource_id.make ~type_name:Storage_account.type_name "custom";
          location = None;
        }
      in
@@ -185,7 +185,11 @@ let%expect_test "a raw resource name starting with [ is emitted as a literal" =
   let result =
     let* storage = Storage_account.(build [ name "mystorage" ]) in
     let raw : Arm_resource.t =
-      { (Storage_account.to_arm_resource storage) with name = "[base64('a')]" }
+      {
+        (Storage_account.to_arm_resource storage) with
+        id =
+          Resource_id.make ~type_name:Storage_account.type_name "[base64('a')]";
+      }
     in
     Arm.(build [ add_arm_resource raw ])
   in
@@ -195,3 +199,28 @@ let%expect_test "a raw resource name starting with [ is emitted as a literal" =
        (fun l -> String.starts_with ~prefix:"\"name\"" (String.trim l))
        (String.split_on_char '\n' template));
   [%expect {| "name": "[[base64('a')]", |}]
+
+let%expect_test "expression names are compared exactly" =
+  let p = Parameter.string "name" in
+  let build_storage names =
+    let* storages =
+      List.fold_right
+        (fun n acc ->
+          let* acc = acc in
+          let* s = Storage_account.(build [ name_of n ]) in
+          Ok (s :: acc))
+        names (Ok [])
+    in
+    Arm.build (List.map Arm.add_resource storages)
+  in
+  let print r =
+    match r with
+    | Ok _ -> print_endline "ok"
+    | Error e -> print_endline (Error.to_string e)
+  in
+  print (build_storage [ Parameter p; Concat [ Parameter p; Literal "x" ] ]);
+  print (build_storage [ Parameter p; Parameter p ]);
+  [%expect {|
+    ok
+    Resource Microsoft.Storage/storageAccounts "[parameters('name')]" is added more than once
+    |}]

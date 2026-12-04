@@ -7,17 +7,21 @@ type t =
   | Parameter of Parameter.t  (** [parameters('name')] *)
   | Variables of string  (** [variables('name')] *)
   | Concat of t list  (** [concat(a, b, ...)] *)
-  | Resource_id of Resource_id.t  (** [resourceId('type', 'name')] *)
+  | Resource_id of Resource_id.t
+      (** [resourceId('type', 'name')], one argument per name segment. *)
   | Reference of Resource_id.t  (** [reference(resourceId('type', 'name'))] *)
   | Property of t * string  (** [expr.property] *)
   | Call of string * t list  (** Any other template function. *)
+
+val of_name : Name.t -> t
 
 val resource_ids : t -> Resource_id.t list
 (** Every resource referenced by [Resource_id] or [Reference], in order, without
     duplicates. *)
 
 val parameters : t -> Parameter.t list
-(** Every parameter used, in order, without duplicate names. *)
+(** Every parameter used, including those in resource id names, in order,
+    without duplicate names. *)
 
 val resource_group_location : t
 (** [resourceGroup().location] *)
@@ -27,6 +31,9 @@ val to_string : t -> string
     bracket doubled so ARM does not parse them as expressions; everything else
     is wrapped in brackets, e.g.
     [{|"[resourceId('Microsoft.Web/sites', 'myapp')]"|}]. *)
+
+val name_to_string : Name.t -> string
+(** [to_string (of_name name)]. *)
 
 val yojson_of_t : t -> Yojson.Safe.t
 (** Literal [Int] and [Bool] become JSON numbers/booleans; everything else is a

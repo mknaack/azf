@@ -38,7 +38,7 @@ module Access_tier : sig
 end
 
 type config = {
-  name : string option;
+  name : Azf.Name.t option;
   sku : Sku.t;
   kind : Kind.t;
   access_tier : Access_tier.t;
@@ -68,6 +68,12 @@ val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result. *)
 
 val name : string -> config -> config
+(** A literal name, checked by {!validate_name} in {!build}. *)
+
+val name_of : Azf.Name.t -> config -> config
+(** A name that may be an expression, e.g. [name_of (Parameter site_name)].
+    Only literal names are checked by {!validate_name}; Azure checks the
+    others at deployment time. *)
 val sku : Sku.t -> config -> config
 val kind : Kind.t -> config -> config
 val access_tier : Access_tier.t -> config -> config

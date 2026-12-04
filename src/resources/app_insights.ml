@@ -2,7 +2,7 @@ open Ppx_yojson_conv_lib.Yojson_conv.Primitives
 open Azf
 
 type config = {
-  name : string option;
+  name : Name.t option;
   workspace : Log_analytics.t option;
   sampling_percentage : float option;
   disable_ip_masking : bool;
@@ -12,7 +12,7 @@ type config = {
 }
 
 type state = {
-  component_name : string;
+  component_name : Name.t;
   workspace : Log_analytics.t;
   config : config;
 }
@@ -55,7 +55,8 @@ let validate_sampling = function
       Error (Error.App_insights (Invalid_sampling_percentage p))
   | _ -> Ok ()
 
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let workspace workspace (c : config) = { c with workspace = Some workspace }
 let sampling_percentage p c = { c with sampling_percentage = Some p }
 
@@ -68,7 +69,7 @@ let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
 
 let resource_id t =
-  Resource_id.make ~type_name (Resource.state t).component_name
+  Resource_id.of_name ~type_name (Resource.state t).component_name
 
 let property t name = Arm_expression.Property (Reference (resource_id t), name)
 let instrumentation_key t = property t "InstrumentationKey"
@@ -94,9 +95,8 @@ let arm_resource { component_name; workspace; config = c } ~location :
   in
   let expressions = [ location; workspace_id ] in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name component_name;
     api_version;
-    name = component_name;
     location = Some location;
     tags = c.tags;
     sku = None;
@@ -123,7 +123,7 @@ let build transformers =
   let* name =
     Option.to_result ~none:(Error.App_insights Missing_name) config.name
   in
-  let* component_name = validate_name name in
+  let* component_name = Name.check_literal validate_name name in
   let* workspace =
     Option.to_result ~none:(Error.App_insights Missing_workspace)
       config.workspace

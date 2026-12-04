@@ -189,7 +189,7 @@ module Database = struct
 end
 
 type config = {
-  name : string option;
+  name : Name.t option;
   consistency : Consistency.t;
   capacity_mode : Capacity_mode.t;
   free_tier : bool;
@@ -199,7 +199,7 @@ type config = {
   depends_on : Resource_id.t list;
 }
 
-type state = { account_name : string; config : config }
+type state = { account_name : Name.t; config : config }
 type t = state Resource.t
 
 let type_name = "Microsoft.DocumentDB/databaseAccounts"
@@ -251,7 +251,8 @@ let check_serverless (c : config) =
   | Serverless, name :: _ -> error (Throughput_on_serverless name)
   | _ -> Ok ()
 
-let name name c = { c with name = Some name }
+let name name c = { c with name = Some (Name.Literal name) }
+let name_of name c = { c with name = Some name }
 let consistency consistency c = { c with consistency }
 let capacity_mode capacity_mode c = { c with capacity_mode }
 let free_tier free_tier c = { c with free_tier }
@@ -260,7 +261,7 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
-let state_resource_id state = Resource_id.make ~type_name state.account_name
+let state_resource_id state = Resource_id.of_name ~type_name state.account_name
 let resource_id t = state_resource_id (Resource.state t)
 
 let endpoint t =
@@ -319,11 +320,10 @@ type container_properties = {
 }
 [@@deriving yojson_of]
 
-let child ~type_name ~name ~parent properties : Arm_resource.t =
+let child ~id ~parent properties : Arm_resource.t =
   {
-    type_name;
+    id;
     api_version;
-    name;
     location = None;
     tags = [];
     sku = None;
@@ -334,10 +334,12 @@ let child ~type_name ~name ~parent properties : Arm_resource.t =
     properties;
   }
 
-let container_resource ~database_id ~database_path (container : Container.t) =
+let container_resource ~database_id (container : Container.t) =
   let c = container.config in
-  child ~type_name:container_type_name
-    ~name:(database_path ^ "/" ^ container.container_name)
+  child
+    ~id:
+      (Resource_id.child database_id ~type_name:container_type_name
+         (Literal container.container_name))
     ~parent:database_id
     (yojson_of_container_properties
        {
@@ -357,10 +359,13 @@ let container_resource ~database_id ~database_path (container : Container.t) =
          options = Option.map Throughput.options c.throughput;
        })
 
-let database_resources ~account_id ~account_name (db : Database.t) =
-  let database_path = account_name ^ "/" ^ db.database_name in
+let database_resources ~account_id (db : Database.t) =
   let database =
-    child ~type_name:database_type_name ~name:database_path ~parent:account_id
+    child
+      ~id:
+        (Resource_id.child account_id ~type_name:database_type_name
+           (Literal db.database_name))
+      ~parent:account_id
       (yojson_of_database_properties
          {
            resource = { id = db.database_name };
@@ -369,9 +374,7 @@ let database_resources ~account_id ~account_name (db : Database.t) =
   in
   database
   :: List.map
-       (container_resource
-          ~database_id:(Arm_resource.resource_id database)
-          ~database_path)
+       (container_resource ~database_id:(Arm_resource.resource_id database))
        db.config.containers
 
 let account_resource { account_name; config = c } ~location : Arm_resource.t =
@@ -379,9 +382,8 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
     Option.fold ~none:location ~some:Location.to_expression c.location
   in
   {
-    type_name;
+    id = Resource_id.of_name ~type_name account_name;
     api_version;
-    name = account_name;
     location = Some location;
     tags = c.tags;
     sku = None;
@@ -413,8 +415,7 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
 let emit state ~location =
   account_resource state ~location
   :: List.concat_map
-       (database_resources ~account_id:(state_resource_id state)
-          ~account_name:state.account_name)
+       (database_resources ~account_id:(state_resource_id state))
        state.config.databases
 
 let build transformers =
@@ -422,7 +423,7 @@ let build transformers =
   let* name =
     Option.to_result ~none:(Error.Cosmos_db Missing_name) config.name
   in
-  let* account_name = validate_name name in
+  let* account_name = Name.check_literal validate_name name in
   let* () = Consistency.validate config.consistency in
   let* () =
     no_duplicates
