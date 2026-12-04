@@ -12,8 +12,8 @@
     Use a {!Name.variable} for a variable that appears in resource names.
 
     ARM does not allow [reference()] or [list*()] calls (e.g. a storage
-    account's connection string) in a variable's value; use them directly in
-    the resource or output instead. *)
+    account's connection string) in a variable's value; use them directly in the
+    resource or output instead. *)
 
 type t = Arm_expression.variable = { name : string; value : Arm_expression.t }
 
