@@ -20,6 +20,16 @@ and variable = { name : string; value : t }
     an {!Arm_expression.variable} with {!Arm_expression.of_name} to use it in
     other expressions too. *)
 
+(** The {!Arm_expression} helpers that ARM allows in names, e.g.
+    [to_lower (format "st{0}" [ unique_string [ resource_group_id ] ])]. *)
+
+val resource_group_id : t
+val resource_group_name : t
+val subscription_id : t
+val unique_string : t list -> t
+val format : string -> t list -> t
+val to_lower : t -> t
+
 val literal : t -> string option
 (** [Some s] for [Literal s]. *)
 

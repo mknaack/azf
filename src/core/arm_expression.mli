@@ -36,6 +36,27 @@ val variables : t -> variable list
 val resource_group_location : t
 (** [resourceGroup().location] *)
 
+val resource_group_id : t
+(** [resourceGroup().id] *)
+
+val resource_group_name : t
+(** [resourceGroup().name] *)
+
+val subscription_id : t
+(** [subscription().subscriptionId] *)
+
+val tenant_id : t
+(** [tenant().tenantId], e.g. for an Easy Auth issuer URL. *)
+
+val unique_string : t list -> t
+(** [uniqueString(a, b, ...)] *)
+
+val format : string -> t list -> t
+(** [format('{0}-{1}', a, b)] *)
+
+val to_lower : t -> t
+(** [toLower(e)] *)
+
 val to_string : t -> string
 (** Template string form. Literal strings are returned as-is, with a leading
     bracket doubled so ARM does not parse them as expressions; everything else

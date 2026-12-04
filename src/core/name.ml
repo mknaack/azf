@@ -8,6 +8,12 @@ type t =
 
 and variable = { name : string; value : t }
 
+let resource_group_id = Property (Call ("resourceGroup", []), "id")
+let resource_group_name = Property (Call ("resourceGroup", []), "name")
+let subscription_id = Property (Call ("subscription", []), "subscriptionId")
+let unique_string args = Call ("uniqueString", args)
+let format template args = Call ("format", Literal template :: args)
+let to_lower name = Call ("toLower", [ name ])
 let literal = function Literal s -> Some s | _ -> None
 
 let rec equal a b =

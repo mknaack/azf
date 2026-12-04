@@ -692,3 +692,41 @@ let%expect_test "identities" =
     {"type":"SystemAssigned"}
     {"type":"UserAssigned","userAssignedIdentities":{"[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'a')]":{}}}
     |}]
+
+let%expect_test "function helpers" =
+  let open Arm_expression in
+  List.iter
+    (fun e -> print_endline (to_string e))
+    [
+      tenant_id;
+      subscription_id;
+      resource_group_id;
+      resource_group_name;
+      format "https://sts.windows.net/{0}/v2.0" [ tenant_id ];
+      to_lower (unique_string [ resource_group_id; String "app" ]);
+    ];
+  print_endline
+    (name_to_string
+       Name.(
+         to_lower
+           (format "st{0}"
+              [ unique_string [ subscription_id; resource_group_id ] ])));
+  [%expect
+    {|
+    [tenant().tenantId]
+    [subscription().subscriptionId]
+    [resourceGroup().id]
+    [resourceGroup().name]
+    [format('https://sts.windows.net/{0}/v2.0', tenant().tenantId)]
+    [toLower(uniqueString(resourceGroup().id, 'app'))]
+    [toLower(format('st{0}', uniqueString(subscription().subscriptionId, resourceGroup().id)))]
+    |}]
+
+let%expect_test "function helpers in resource names" =
+  let id =
+    Resource_id.of_name ~type_name:"Microsoft.Storage/storageAccounts"
+      Name.(format "st{0}" [ unique_string [ resource_group_id ] ])
+  in
+  print_endline (Arm_expression.to_string (Resource_id id));
+  [%expect
+    {| [resourceId('Microsoft.Storage/storageAccounts', format('st{0}', uniqueString(resourceGroup().id)))] |}]
