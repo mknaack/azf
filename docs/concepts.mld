@@ -1,0 +1,59 @@
+{0 Concepts}
+
+{1:builders Builders}
+
+Each resource module has a [build] function that takes a list of
+transformers, [config -> config], and applies them in order:
+
+{[
+let storage = Storage_account.(build [ name "mystorage"; sku Standard_GRS ])
+]}
+
+Builders validate their input, so [build] returns a [result]. A storage
+account name, for example, must be 3–24 lowercase letters and digits. All
+builders share {!Azf_resources.Error.t}, so they combine with [let*]:
+
+{[
+let ( let* ) = Result.bind
+
+let deployment =
+  let* storage = Storage_account.(build [ name "mystorage" ]) in
+  let* plan = Server_farm.(build [ name "myplan" ]) in
+  Arm.(build [ add_resource storage; add_resource plan ])
+]}
+
+{!Azf_resources.Arm.build} collects built resources into an
+{!Azf.Deployment.t}. It fails if two resources have the same type and name, and
+its [location] applies to every resource built without its own.
+
+{1:names Names and expressions}
+
+A name can be a literal or a template expression, an {!Azf.Name.t}:
+
+{[
+let site_name = Azf.Parameter.string "siteName"
+
+let app =
+  Web_app.(build [ name_of (Azf.Name.Parameter site_name); service_plan plan ])
+]}
+
+Only literal names are validated, since an expression's value is only known
+at deployment time. ARM does not allow [reference()], [list*()] or
+[resourceId()] in names, so {!Azf.Name.t} has no constructors for them.
+
+Property values, settings and outputs are {!Azf.Arm_expression.t}, which
+covers the rest of the template language.
+
+{1:dependencies Dependencies and parameters}
+
+Dependencies and parameters are worked out from the expressions resources
+use:
+
+- A web app whose settings use a storage account's connection string gets
+  that account in its [dependsOn].
+- A parameter used in a resource, a name or an output is added to the
+  template's [parameters] block. [Web_app.add_secret_setting "DB_PASSWORD"]
+  adds a [securestring] parameter.
+
+{!Azf_resources.Arm.add_parameter} is only needed for a parameter nothing
+uses. See {!Azf.Deployment.to_string} for the exact rules.

@@ -1,6 +1,6 @@
 (** [Microsoft.OperationalInsights/workspaces], a Log Analytics workspace on the
-    pay-as-you-go [PerGB2018] pricing tier. {!App_insights} stores its data in
-    one.
+    pay-as-you-go [PerGB2018] pricing tier. {!Azf_resources.App_insights} stores
+    its data in one.
 
     {[
       let logs = Log_analytics.(build [ name "my-logs"; retention_days 90 ])

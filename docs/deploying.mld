@@ -1,0 +1,46 @@
+{0 Deploying}
+
+[azf.deploy] deploys a template to a resource group with the
+{{:https://learn.microsoft.com/cli/azure/}Azure CLI}. Run [az login] first.
+
+{@dune[
+(executable
+ (name deploy)
+ (libraries azf azf.resources azf.deploy))
+]}
+
+{[
+let config =
+  Azf_deploy.Az_cli.Config.(
+    build ~az:"az" ~resource_group:"my-rg" ~name:"my-deployment"
+      [ parameter "DB_PASSWORD" (String password) ])
+in
+Azf_deploy.Az_cli.create config deployment
+(* Ok [ ("hostName", "azf-example-app.azurewebsites.net"); ... ] *)
+]}
+
+Parameter values are passed in a temporary parameters file, so secrets stay
+off the command line.
+
+{1 Other commands}
+
+The same config works for:
+
+- {!Azf_deploy.Az_cli.validate}: checks the template against Azure.
+- {!Azf_deploy.Az_cli.what_if}: reports what a deployment would change.
+- {!Azf_deploy.Az_cli.create_resource_group}: creates the resource group.
+
+{!Azf_deploy.Az_cli.Mode.Complete} deletes resources in the group that are not
+in the template; the default is {!Azf_deploy.Az_cli.Mode.Incremental}.
+
+{1 Without azf.deploy}
+
+Write the template and run [az] yourself:
+
+{[
+let () = Azf.Deployment.write_file "template.json" deployment
+]}
+
+{@sh[
+az deployment group create --resource-group my-rg --template-file template.json
+]}

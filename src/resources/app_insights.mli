@@ -1,6 +1,6 @@
 (** [Microsoft.Insights/components], a workspace-based Application Insights
     resource. Classic (non-workspace) Application Insights is retired, so a
-    {!Log_analytics} workspace is required.
+    {!Azf_resources.Log_analytics} workspace is required.
 
     {[
       let ai = App_insights.(build [ name "my-ai"; workspace logs ])
