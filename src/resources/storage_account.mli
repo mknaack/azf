@@ -74,6 +74,7 @@ val name_of : Azf.Name.t -> config -> config
 (** A name that may be an expression, e.g. [name_of (Parameter site_name)].
     Only literal names are checked by {!validate_name}; Azure checks the
     others at deployment time. *)
+
 val sku : Sku.t -> config -> config
 val kind : Kind.t -> config -> config
 val access_tier : Access_tier.t -> config -> config
