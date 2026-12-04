@@ -45,8 +45,7 @@ let parameters e =
     else p :: params
   in
   let rec collect params = function
-    | String _ | Int _ | Bool _ -> params
-    | Variable v -> collect params v.value
+    | String _ | Int _ | Bool _ | Variable _ -> params
     | Resource_id id | Reference id ->
         List.fold_left collect params (segments id)
     | Parameter p -> add params p
@@ -60,7 +59,7 @@ let variables e =
     | String _ | Int _ | Bool _ | Parameter _ -> vars
     | Variable v when List.exists (fun w -> String.equal v.name w.name) vars ->
         vars
-    | Variable v -> collect (v :: vars) v.value
+    | Variable v -> v :: vars
     | Resource_id id | Reference id -> List.fold_left collect vars (segments id)
     | Property (e, _) -> collect vars e
     | Concat es | Call (_, es) -> List.fold_left collect vars es

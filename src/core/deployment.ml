@@ -82,17 +82,22 @@ let all_variables (d : t) =
       (fun id -> Arm_expression.variables (Resource_id id))
       (r.id :: r.depends_on)
   in
-  dedup
-    (fun (v : Variable.t) -> v.name)
-    (List.concat_map
-       (fun v -> Arm_expression.variables (Variable v))
-       d.variables
+  (* Only the declared (first) definition of a name contributes the variables
+     its value uses. *)
+  let rec declare declared = function
+    | [] -> declared
+    | (v : Variable.t) :: rest
+      when List.exists
+             (fun (w : Variable.t) -> String.equal v.name w.name)
+             declared ->
+        declare declared rest
+    | v :: rest ->
+        declare (declared @ [ v ]) (Arm_expression.variables v.value @ rest)
+  in
+  declare []
+    (d.variables
     @ List.concat_map
-        (fun (r : Arm_resource.t) ->
-          in_ids r
-          @ List.concat_map
-              (fun v -> Arm_expression.variables (Variable v))
-              r.variables)
+        (fun (r : Arm_resource.t) -> in_ids r @ r.variables)
         d.resources
     @ List.concat_map
         (fun (o : Output.t) -> Arm_expression.variables o.value)

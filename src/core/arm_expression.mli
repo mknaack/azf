@@ -25,12 +25,13 @@ val resource_ids : t -> Resource_id.t list
     duplicates. *)
 
 val parameters : t -> Parameter.t list
-(** Every parameter used, including those in resource id names and variable
-    values, in order, without duplicate names. *)
+(** Every parameter used, including those in resource id names, in order,
+    without duplicate names. Not those in variable values:
+    {!Deployment.to_string} adds those for the variables it declares. *)
 
 val variables : t -> variable list
-(** Every variable used, including those used by other variables' values, in
-    order, without duplicate names. *)
+(** Every variable used directly, in order, without duplicate names. Variables
+    used by their values are not included; {!Deployment.to_string} adds them. *)
 
 val resource_group_location : t
 (** [resourceGroup().location] *)

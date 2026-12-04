@@ -542,3 +542,30 @@ let%expect_test "variables used anywhere are added to the template" =
       }
     }
     |}]
+
+let%expect_test "only the declared variable definition is used" =
+  let unused = Parameter.string "unused" in
+  let inner = Variable.make "inner" (Parameter unused) in
+  let output name value = Deployment.add_output (Output.string name value) in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_variable (Variable.make "x" (String "kept"));
+            output "x" (Variable (Variable.make "x" (Variable inner)));
+            output "inner" (Variable (Variable.make "inner" (String "own")));
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {},
+      "variables": { "x": "kept", "inner": "own" },
+      "resources": [],
+      "outputs": {
+        "x": { "type": "string", "value": "[variables('x')]" },
+        "inner": { "type": "string", "value": "[variables('inner')]" }
+      }
+    }
+    |}]
