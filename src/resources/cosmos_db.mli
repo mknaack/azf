@@ -172,8 +172,9 @@ val add_tags : (string * string) list -> config -> config
 val depends_on : Azf.Resource_id.t -> config -> config
 
 val condition : Azf.Arm_expression.t -> config -> config
-(** Deploy only when this is true, e.g. [Parameter deploy_x]. Databases and
-    containers get the same condition. *)
+(** Deploy only when this is true, e.g. [Parameter deploy_x]. See
+    {!Azf.Arm_resource.t.condition}. Databases and containers get the same
+    condition. *)
 
 val identity : Azf.Identity.t -> config -> config
 (** The managed identity. *)
