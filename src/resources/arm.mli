@@ -32,6 +32,9 @@ val add_arm_resource : Azf.Arm_resource.t -> config -> config
 val add_parameter : Azf.Parameter.t -> config -> config
 (** Only needed for parameters no resource or output uses. *)
 
+val add_variable : Azf.Variable.t -> config -> config
+(** Only needed for variables no resource or output uses. *)
+
 val add_output : Azf.Output.t -> config -> config
 
 val quick_write : string -> (Azf.Deployment.t, Error.t) result -> unit

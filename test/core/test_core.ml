@@ -23,7 +23,7 @@ let%expect_test "child resource ids have one argument per name segment" =
 
 let%expect_test "expressions" =
   print_expr (Parameter (Parameter.string "appName"));
-  print_expr (Variables "prefix");
+  print_expr (Variable (Variable.make "prefix" (String "app")));
   print_expr (Resource_id site);
   print_expr (Property (Reference site, "defaultHostName"));
   print_expr
@@ -65,6 +65,7 @@ let minimal_resource : Arm_resource.t =
     depends_on = [];
     references = [];
     parameters = [];
+    variables = [];
     properties = `Assoc [];
   }
 
@@ -479,5 +480,65 @@ let%expect_test "parameters in explicit dependencies are added" =
         }
       ],
       "outputs": {}
+    }
+    |}]
+
+let%expect_test "variables used anywhere are added to the template" =
+  let env = Parameter.string ~default:"dev" "env" in
+  let prefix : Name.variable =
+    { name = "prefix"; value = Call ("toLower", [ Parameter env ]) }
+  in
+  let plan_name : Name.variable =
+    { name = "planName"; value = Concat [ Variable prefix; Literal "-plan" ] }
+  in
+  let workspace =
+    Variable.make "workspaceId"
+      (Resource_id
+         (Resource_id.of_name
+            ~type_name:"Microsoft.OperationalInsights/workspaces"
+            (Variable prefix)))
+  in
+  let resource =
+    {
+      minimal_resource with
+      id =
+        Resource_id.of_name ~type_name:"Microsoft.Web/serverfarms"
+          (Variable plan_name);
+      variables = Arm_expression.variables (Variable workspace);
+    }
+  in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_variable (Variable.make "unused" (Int 1));
+            Deployment.add_resource resource;
+            Deployment.add_output
+              (Output.string "prefix"
+                 (Variable (Variable.make "prefix" (String "ignored"))));
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "env": { "type": "string", "defaultValue": "dev" } },
+      "variables": {
+        "unused": 1,
+        "planName": "[concat(variables('prefix'), '-plan')]",
+        "prefix": "[toLower(parameters('env'))]",
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('prefix'))]"
+      },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "[variables('planName')]",
+          "properties": {}
+        }
+      ],
+      "outputs": {
+        "prefix": { "type": "string", "value": "[variables('prefix')]" }
+      }
     }
     |}]

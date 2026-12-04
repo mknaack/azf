@@ -4,10 +4,19 @@ type config = {
   location : Location.t option;
   resources : (location:Arm_expression.t -> Arm_resource.t list) list;
   parameters : Parameter.t list;
+  variables : Variable.t list;
   outputs : Output.t list;
 }
 
-let default = { location = None; resources = []; parameters = []; outputs = [] }
+let default =
+  {
+    location = None;
+    resources = [];
+    parameters = [];
+    variables = [];
+    outputs = [];
+  }
+
 let location location c = { c with location = Some location }
 let add_emit emit c = { c with resources = c.resources @ [ emit ] }
 
@@ -16,6 +25,7 @@ let add_resource r =
 
 let add_arm_resource r = add_emit (fun ~location:_ -> [ r ])
 let add_parameter p c = { c with parameters = c.parameters @ [ p ] }
+let add_variable v c = { c with variables = c.variables @ [ v ] }
 let add_output o c = { c with outputs = c.outputs @ [ o ] }
 
 (* ARM resource types and literal names are case-insensitive. Expression names
@@ -50,6 +60,7 @@ let build transformers =
         (Deployment.build
            (Deployment.add_resources resources
             :: List.map Deployment.add_parameter c.parameters
+           @ List.map Deployment.add_variable c.variables
            @ List.map Deployment.add_output c.outputs))
 
 let quick_write name = function

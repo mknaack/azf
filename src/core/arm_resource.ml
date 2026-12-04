@@ -24,6 +24,7 @@ type t = {
   depends_on : dependency list;
   references : Resource_id.t list;
   parameters : Parameter.t list;
+  variables : Variable.t list;
   properties : json;
 }
 

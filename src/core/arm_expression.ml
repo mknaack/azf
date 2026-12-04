@@ -3,20 +3,25 @@ type t =
   | Int of int
   | Bool of bool
   | Parameter of Parameter.t
-  | Variables of string
+  | Variable of variable
   | Concat of t list
   | Resource_id of Resource_id.t
   | Reference of Resource_id.t
   | Property of t * string
   | Call of string * t list
 
+and variable = { name : string; value : t }
+
 let rec of_name : Name.t -> t = function
   | Literal s -> String s
   | Parameter p -> Parameter p
-  | Variables v -> Variables v
+  | Variable v -> Variable (of_name_variable v)
   | Concat names -> Concat (List.map of_name names)
   | Call (f, names) -> Call (f, List.map of_name names)
   | Property (name, prop) -> Property (of_name name, prop)
+
+and of_name_variable (v : Name.variable) =
+  { name = v.name; value = of_name v.value }
 
 let segments id = List.map of_name (Resource_id.segments id)
 
@@ -25,7 +30,8 @@ let resource_ids e =
     if List.exists (Resource_id.equal id) ids then ids else id :: ids
   in
   let rec collect ids = function
-    | String _ | Int _ | Bool _ | Parameter _ | Variables _ -> ids
+    | String _ | Int _ | Bool _ | Parameter _ -> ids
+    | Variable v -> collect ids v.value
     | Resource_id id | Reference id -> add ids id
     | Property (e, _) -> collect ids e
     | Concat es | Call (_, es) -> List.fold_left collect ids es
@@ -39,12 +45,25 @@ let parameters e =
     else p :: params
   in
   let rec collect params = function
-    | String _ | Int _ | Bool _ | Variables _ -> params
+    | String _ | Int _ | Bool _ -> params
+    | Variable v -> collect params v.value
     | Resource_id id | Reference id ->
         List.fold_left collect params (segments id)
     | Parameter p -> add params p
     | Property (e, _) -> collect params e
     | Concat es | Call (_, es) -> List.fold_left collect params es
+  in
+  List.rev (collect [] e)
+
+let variables e =
+  let rec collect vars = function
+    | String _ | Int _ | Bool _ | Parameter _ -> vars
+    | Variable v when List.exists (fun w -> String.equal v.name w.name) vars ->
+        vars
+    | Variable v -> collect (v :: vars) v.value
+    | Resource_id id | Reference id -> List.fold_left collect vars (segments id)
+    | Property (e, _) -> collect vars e
+    | Concat es | Call (_, es) -> List.fold_left collect vars es
   in
   List.rev (collect [] e)
 
@@ -61,7 +80,7 @@ and inner = function
   | Int i -> string_of_int i
   | Bool b -> call (string_of_bool b) []
   | Parameter p -> call "parameters" [ quote p.name ]
-  | Variables name -> call "variables" [ quote name ]
+  | Variable v -> call "variables" [ quote v.name ]
   | Concat parts -> call "concat" (List.map inner parts)
   | Resource_id id -> resource_id_call id
   | Reference id -> call "reference" [ resource_id_call id ]
