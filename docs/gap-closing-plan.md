@@ -223,22 +223,20 @@ most likely export noise; implement only if the non-default values matter.
 | 3.3 Web_app child config | 1.3, 1.4 | L |
 | 3.4 Cosmos_db hardening | 1.3, 3.1 (`Network_access`) | M |
 | 3.5 Server_farm scaling | — | S |
-| 3.6 Proactive detection | 1.1 | S (optional) |
+| 3.6 Proactive detection | 1.1 | S (skipped, see decision 3) |
 | 4 Landing-zone example | all | M |
 
 After Phase 1, Phases 2 and 3 are independent of each other and can run in
 parallel. 1.4 and 3.5 can go any time.
 
-## Open decisions
+## Decisions
 
-1. **Name representation (PR 1.1):** restricted `Azf.Name.t` (recommended) vs.
-   full `Arm_expression.t` names with `Resource_id` and `Arm_expression` merged
-   into one recursive module.
-2. **Fidelity:** semantically equivalent template (recommended) vs.
-   byte-identical to the reference.
+1. **Name representation (PR 1.1):** restricted `Azf.Name.t`, not full
+   `Arm_expression.t` names.
+2. **Fidelity:** semantically equivalent to the reference, not byte-identical.
 3. **Export noise:** skip proactive detection configs and the default
-   `*.azurewebsites.net` host-name binding (recommended); keep
-   `basicPublishingCredentialsPolicies` since disabling basic auth matters
-   for security.
-4. **Diagnostic settings form:** extension resource with `scope` (recommended)
-   vs. legacy nested `providers/diagnosticSettings` type.
+   `*.azurewebsites.net` host-name binding; keep
+   `basicPublishingCredentialsPolicies`, since disabling basic auth matters
+   for security. PR 3.6 is therefore out of scope for now.
+4. **Diagnostic settings form:** extension resource with `scope`, not the
+   legacy nested `providers/diagnosticSettings` type.
