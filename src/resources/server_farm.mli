@@ -87,7 +87,8 @@ val add_tags : (string * string) list -> config -> config
 val depends_on : Azf.Resource_id.t -> config -> config
 
 val condition : Azf.Arm_expression.t -> config -> config
-(** Deploy only when this is true, e.g. [Parameter deploy_x]. *)
+(** Deploy only when this is true, e.g. [Parameter deploy_x]. See
+    {!Azf.Arm_resource.t.condition}. *)
 
 val resource_id : t -> Azf.Resource_id.t
 val is_linux : t -> bool

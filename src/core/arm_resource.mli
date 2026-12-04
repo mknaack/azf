@@ -5,7 +5,10 @@ type t = {
   id : Resource_id.t;
       (** The resource's type and name, emitted as [type] and [name]. *)
   condition : Arm_expression.t option;
-      (** Deploy only when this is true, e.g. [Parameter enable_auth]. *)
+      (** Deploy only when this is true, e.g. [Parameter enable_auth]. A
+          [reference()] to a skipped resource fails, so guard outputs and
+          properties that use one with the same condition, e.g.
+          [Call ("if", [ cond; reference; String "" ])]. *)
   scope : Resource_id.t option;
       (** The resource an extension resource (e.g. diagnostic settings) applies
           to, emitted in {!Resource_id.relative} form. *)
