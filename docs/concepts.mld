@@ -52,7 +52,8 @@ use:
 - A web app whose settings use a storage account's connection string gets
   that account in its [dependsOn].
 - A parameter used in a resource, a name or an output is added to the
-  template's [parameters] block. [Web_app.add_secret_setting "DB_PASSWORD"]
+  template's [parameters] block, and a variable ({!Azf.Variable.make}, or a
+  {!Azf.Name.variable} for use in names) to its [variables] block. [Web_app.add_secret_setting "DB_PASSWORD"]
   adds a [securestring] parameter.
 
 {!Azf_resources.Arm.add_parameter} is only needed for a parameter nothing
