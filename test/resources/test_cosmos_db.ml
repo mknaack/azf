@@ -468,3 +468,28 @@ let%expect_test "expression account name" =
       }
     }
     |}]
+
+let%expect_test "condition applies to databases and containers" =
+  let db = Cosmos_db.Database.(build [ name "shop"; add_container orders ]) in
+  Cosmos_db.(
+    build
+      [
+        name "mycosmos";
+        condition (Parameter (Parameter.bool "deployCosmos"));
+        identity None_;
+        add_database (Result.get_ok db);
+      ])
+  |> Result.get_ok |> Cosmos_db.to_arm_resources
+  |> List.iter (fun (r : Arm_resource.t) ->
+      Printf.printf "%s %s %s\n"
+        (Resource_id.type_name r.id)
+        (Option.fold ~none:"-" ~some:Arm_expression.to_string r.condition)
+        (Option.fold ~none:"-"
+           ~some:(fun i -> Yojson.Safe.to_string (Identity.yojson_of_t i))
+           r.identity));
+  [%expect
+    {|
+    Microsoft.DocumentDB/databaseAccounts [parameters('deployCosmos')] {"type":"None"}
+    Microsoft.DocumentDB/databaseAccounts/sqlDatabases [parameters('deployCosmos')] -
+    Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers [parameters('deployCosmos')] -
+    |}]

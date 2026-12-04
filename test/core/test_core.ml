@@ -57,6 +57,9 @@ let%expect_test "resource id equality" =
 let minimal_resource : Arm_resource.t =
   {
     id = Resource_id.make ~type_name:"Microsoft.Web/serverfarms" "myplan";
+    condition = None;
+    scope = None;
+    identity = None;
     api_version = "2022-09-01";
     location = None;
     tags = [];
@@ -568,4 +571,122 @@ let%expect_test "only the declared variable definition is used" =
         "inner": { "type": "string", "value": "[variables('inner')]" }
       }
     }
+    |}]
+
+let%expect_test "condition, scope and identity" =
+  let enable = Parameter.bool ~default:true "enableAuth" in
+  let site_name = Parameter.string "siteName" in
+  let site =
+    Resource_id.of_name ~type_name:"Microsoft.Web/sites" (Parameter site_name)
+  in
+  let uai =
+    Resource_id.make
+      ~type_name:"Microsoft.ManagedIdentity/userAssignedIdentities" "app-id"
+  in
+  let site_resource =
+    {
+      minimal_resource with
+      id = site;
+      identity = Some (System_and_user_assigned [ uai ]);
+    }
+  in
+  let uai_resource = { minimal_resource with id = uai } in
+  let diagnostics =
+    {
+      minimal_resource with
+      id =
+        Resource_id.make ~type_name:"Microsoft.Insights/diagnosticSettings"
+          "default";
+      condition = Some (Parameter enable);
+      scope = Some site;
+    }
+  in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_resources
+              [ diagnostics; site_resource; uai_resource ];
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "enableAuth": { "type": "bool", "defaultValue": true },
+        "siteName": { "type": "string" }
+      },
+      "resources": [
+        {
+          "condition": "[parameters('enableAuth')]",
+          "type": "Microsoft.Insights/diagnosticSettings",
+          "apiVersion": "2022-09-01",
+          "name": "default",
+          "scope": "[concat('Microsoft.Web/sites/', parameters('siteName'))]",
+          "dependsOn": [
+            "[resourceId('Microsoft.Web/sites', parameters('siteName'))]"
+          ],
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "[parameters('siteName')]",
+          "identity": {
+            "type": "SystemAssigned, UserAssigned",
+            "userAssignedIdentities": {
+              "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]": {}
+            }
+          },
+          "dependsOn": [
+            "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]"
+          ],
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+          "apiVersion": "2022-09-01",
+          "name": "app-id",
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
+let%expect_test "relative resource ids" =
+  let print id =
+    print_endline (Arm_expression.name_to_string (Resource_id.relative id))
+  in
+  print (Resource_id.make ~type_name:"Microsoft.Web/sites" "myapp");
+  print
+    (Resource_id.child
+       (Resource_id.of_name ~type_name:"Microsoft.DocumentDB/databaseAccounts"
+          (Parameter (Parameter.string "account")))
+       ~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"
+       (Literal "shop"));
+  [%expect
+    {|
+    Microsoft.Web/sites/myapp
+    [concat('Microsoft.DocumentDB/databaseAccounts/', parameters('account'), '/sqlDatabases/shop')]
+    |}]
+
+let%expect_test "identities" =
+  let print i =
+    print_endline (Yojson.Safe.to_string (Identity.yojson_of_t i))
+  in
+  print None_;
+  print System_assigned;
+  print
+    (User_assigned
+       [
+         Resource_id.make
+           ~type_name:"Microsoft.ManagedIdentity/userAssignedIdentities" "a";
+       ]);
+  [%expect
+    {|
+    {"type":"None"}
+    {"type":"SystemAssigned"}
+    {"type":"UserAssigned","userAssignedIdentities":{"[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'a')]":{}}}
     |}]

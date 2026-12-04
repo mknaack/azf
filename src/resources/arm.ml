@@ -41,9 +41,15 @@ let same_resource a b =
   = String.lowercase_ascii (Resource_id.type_name b)
   && same_name (Resource_id.name a) (Resource_id.name b)
 
+(* Extension resources (e.g. diagnostic settings) may share a name on different
+   scopes. *)
+let same_scoped (a : Arm_resource.t) (b : Arm_resource.t) =
+  same_resource a.id b.id && Option.equal same_resource a.scope b.scope
+
 let rec first_duplicate = function
   | [] -> None
-  | id :: rest when List.exists (same_resource id) rest -> Some id
+  | (r : Arm_resource.t) :: rest when List.exists (same_scoped r) rest ->
+      Some r.id
   | _ :: rest -> first_duplicate rest
 
 let build transformers =
@@ -53,7 +59,7 @@ let build transformers =
       ~some:Location.to_expression c.location
   in
   let resources = List.concat_map (fun emit -> emit ~location) c.resources in
-  match first_duplicate (List.map Arm_resource.resource_id resources) with
+  match first_duplicate resources with
   | Some id -> Error (Error.Arm (Duplicate_resource id))
   | None ->
       Ok

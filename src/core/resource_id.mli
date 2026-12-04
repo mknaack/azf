@@ -31,5 +31,11 @@ val name : t -> Name.t
     segments are literal, otherwise a [Concat], e.g.
     [[concat(parameters('account'), '/shop')]]. *)
 
+val relative : t -> Name.t
+(** The type and name segments interleaved, the form [scope] takes for an
+    extension resource, e.g. ["Microsoft.Web/sites/myapp"] or
+    [[concat('Microsoft.DocumentDB/databaseAccounts/', parameters('account'),
+     '/sqlDatabases/shop')]]. *)
+
 val equal : t -> t -> bool
 (** Same type and segments ({!Name.equal}). *)

@@ -27,6 +27,8 @@ type config = {
   location : Location.t option;
   tags : (string * string) list;
   depends_on : Resource_id.t list;
+  condition : Arm_expression.t option;
+  identity : Identity.t option;
 }
 
 type state = { app_name : Name.t; plan : Server_farm.t; config : config }
@@ -46,6 +48,8 @@ let default =
     location = None;
     tags = [];
     depends_on = [];
+    condition = None;
+    identity = None;
   }
 
 let is_name_char = function
@@ -96,6 +100,8 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
+let condition e c = { c with condition = Some e }
+let identity i c = { c with identity = Some i }
 let resource_id t = Resource_id.of_name ~type_name (Resource.state t).app_name
 
 let default_host_name t =
@@ -169,6 +175,9 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
   in
   {
     id = Resource_id.of_name ~type_name app_name;
+    condition = c.condition;
+    scope = None;
+    identity = c.identity;
     api_version;
     location = Some location;
     tags = c.tags;
