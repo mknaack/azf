@@ -61,6 +61,7 @@ val depends_on : Azf.Resource_id.t -> config -> config
 
 val condition : Azf.Arm_expression.t -> config -> config
 (** Deploy only when this is true, e.g. [Parameter deploy_x]. *)
+
 val resource_id : t -> Azf.Resource_id.t
 
 val customer_id : t -> Azf.Arm_expression.t
