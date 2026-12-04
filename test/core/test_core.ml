@@ -448,3 +448,36 @@ let%expect_test "parameters in names are added and drive dependsOn" =
       "outputs": {}
     }
     |}]
+
+let%expect_test "parameters in explicit dependencies are added" =
+  let vnet =
+    Resource_id.of_name ~type_name:"Microsoft.Network/virtualNetworks"
+      (Parameter (Parameter.string "vnetName"))
+  in
+  let d =
+    Deployment.build
+      [
+        Deployment.add_resource { minimal_resource with depends_on = [ vnet ] };
+      ]
+  in
+  print_endline (Deployment.to_string d);
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "vnetName": { "type": "string" } },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "myplan",
+          "dependsOn": [
+            "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+          ],
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]

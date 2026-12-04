@@ -75,7 +75,10 @@ let all_parameters (d : t) =
     (d.parameters
     @ List.concat_map
         (fun (r : Arm_resource.t) ->
-          Arm_expression.parameters (Resource_id r.id) @ r.parameters)
+          List.concat_map
+            (fun id -> Arm_expression.parameters (Resource_id id))
+            (r.id :: r.depends_on)
+          @ r.parameters)
         d.resources
     @ List.concat_map
         (fun (o : Output.t) -> Arm_expression.parameters o.value)
