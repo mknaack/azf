@@ -23,7 +23,21 @@ let of_expression ~type_name id = { type_name; segments = []; group = Full id }
 let make ~type_name name = of_name ~type_name (Literal name)
 
 let child parent ~type_name name =
-  { parent with type_name; segments = parent.segments @ split name }
+  match parent.group with
+  | Full id ->
+      let child_type =
+        List.nth
+          (String.split_on_char '/' type_name)
+          (List.length (String.split_on_char '/' type_name) - 1)
+      in
+      {
+        parent with
+        type_name;
+        group =
+          Full (Name.Concat [ id; Literal ("/" ^ child_type ^ "/"); name ]);
+      }
+  | Current | Group _ ->
+      { parent with type_name; segments = parent.segments @ split name }
 
 let type_name t = t.type_name
 let segments t = t.segments

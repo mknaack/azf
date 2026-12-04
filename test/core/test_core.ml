@@ -795,3 +795,15 @@ let%expect_test "resource ids in other resource groups" =
       "outputs": {}
     }
     |}]
+
+let%expect_test "children of full resource ids" =
+  let vnet =
+    Resource_id.of_expression ~type_name:"Microsoft.Network/virtualNetworks"
+      (Parameter (Parameter.string "vnetId"))
+  in
+  let subnet =
+    Resource_id.child vnet
+      ~type_name:"Microsoft.Network/virtualNetworks/subnets" (Literal "pe")
+  in
+  print_endline (Arm_expression.to_string (Resource_id subnet));
+  [%expect {| [concat(parameters('vnetId'), '/subnets/', 'pe')] |}]
