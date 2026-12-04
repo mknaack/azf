@@ -674,7 +674,9 @@ let%expect_test "relative resource ids" =
 
 let%expect_test "identities" =
   let print i =
-    print_endline (Yojson.Safe.to_string (Identity.yojson_of_t i))
+    print_endline
+      (Yojson.Safe.to_string
+         (Identity.yojson_of_t ~resource_type:"Microsoft.Web/sites" i))
   in
   print None_;
   print System_assigned;
