@@ -15,7 +15,7 @@ type t =
   | Call of string * t list  (** Any other template function. *)
 
 and variable = { name : string; value : t }
-(** See {!Variable}. *)
+(** See {!constructor-Variable}. *)
 
 val of_name : Name.t -> t
 val of_name_variable : Name.variable -> variable

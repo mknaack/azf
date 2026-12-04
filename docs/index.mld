@@ -29,7 +29,7 @@ let () = Arm.quick_write "myFirstTemplate" deployment
 
 The template model, independent of any resource.
 
-{!modules: Azf.Deployment Azf.Arm_resource Azf.Arm_expression Azf.Name Azf.Location Azf.Parameter Azf.Output Azf.Resource_id Azf.Sku}
+{!modules: Azf.Deployment Azf.Arm_resource Azf.Arm_expression Azf.Name Azf.Location Azf.Parameter Azf.Variable Azf.Output Azf.Identity Azf.Resource_id Azf.Sku}
 
 {2 [azf.resources]}
 

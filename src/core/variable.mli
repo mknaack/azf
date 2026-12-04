@@ -1,7 +1,7 @@
 (** Template variables. Any variable used in a resource, resource name or output
-    expression (through {!Arm_expression.t.Variable} or {!Name.t.Variable}) is
-    added to the template's [variables] block, as are the variables and
-    parameters its value uses.
+    expression (through {!Azf.Arm_expression.t.Variable} or
+    {!Azf.Name.t.Variable}) is added to the template's [variables] block, as are
+    the variables and parameters its value uses.
 
     {[
       let prefix =
