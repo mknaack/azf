@@ -1,5 +1,5 @@
 (** Template parameters. Any parameter used in a resource or output expression
-    (through {!Arm_expression.t.Parameter}) is added to the template's
+    (through {!Azf.Arm_expression.t.Parameter}) is added to the template's
     [parameters] block, so it rarely needs adding to a deployment by hand. *)
 
 module Value : sig

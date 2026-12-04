@@ -28,6 +28,7 @@
    (>= v0.16))
   (ppx_expect :with-test)
   (odoc :with-doc)
+  (sherlodoc :with-doc)
   (ocamlformat
    (and
     :with-dev-setup

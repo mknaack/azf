@@ -1,4 +1,5 @@
-(** [Microsoft.Web/sites], an App Service web app hosted on a {!Server_farm}.
+(** [Microsoft.Web/sites], an App Service web app hosted on a
+    {!Azf_resources.Server_farm}.
 
     {[
       let app =

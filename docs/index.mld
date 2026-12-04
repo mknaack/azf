@@ -1,0 +1,44 @@
+{0 azf}
+
+An OCaml port of {{:https://compositionalit.github.io/farmer/}Farmer}:
+describe Azure resources with composable builders and emit ARM template JSON.
+
+{[
+open Azf_resources
+
+let ( let* ) = Result.bind
+
+let deployment =
+  let* plan = Server_farm.(build [ name "yourFirstAzfApp-farm" ]) in
+  let* app = Web_app.(build [ name "yourFirstAzfApp"; service_plan plan ]) in
+  Arm.(build [ location North_europe; add_resource plan; add_resource app ])
+
+let () = Arm.quick_write "myFirstTemplate" deployment
+]}
+
+{1 Guides}
+
+- {{!page-getting_started}Getting started}: install azf and write your first template.
+- {{!page-concepts}Concepts}: builders, names and expressions, dependencies and
+  parameters.
+- {{!page-deploying}Deploying}: deploy a template with the Azure CLI.
+
+{1 Libraries}
+
+{2 [azf]}
+
+The template model, independent of any resource.
+
+{!modules: Azf.Deployment Azf.Arm_resource Azf.Arm_expression Azf.Name Azf.Location Azf.Parameter Azf.Output Azf.Resource_id Azf.Sku}
+
+{2 [azf.resources]}
+
+Builders for Azure resources, combined into a deployment by {!Azf_resources.Arm}.
+
+{!modules: Azf_resources.Arm Azf_resources.Resource Azf_resources.Error Azf_resources.Storage_account Azf_resources.Server_farm Azf_resources.Web_app Azf_resources.Log_analytics Azf_resources.App_insights Azf_resources.Cosmos_db}
+
+{2 [azf.deploy]}
+
+Deploys a template with the Azure CLI.
+
+{!modules: Azf_deploy.Az_cli}

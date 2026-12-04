@@ -1,0 +1,109 @@
+{0 Getting started}
+
+{1 Install}
+
+{@sh[
+opam pin add azf https://github.com/mknaack/azf.git
+]}
+
+Add the libraries to your [dune] file:
+
+{@dune[
+(executable
+ (name infra)
+ (libraries azf azf.resources))
+]}
+
+[azf.deploy] is only needed to deploy from OCaml; see {{!page-deploying}Deploying}.
+
+{1 A first template}
+
+A web app needs an App Service plan to run on. Build both, then collect them
+in a deployment with {!Azf_resources.Arm.build}:
+
+{[
+open Azf_resources
+
+let ( let* ) = Result.bind
+
+let deployment =
+  let* plan = Server_farm.(build [ name "yourFirstAzfApp-farm" ]) in
+  let* app = Web_app.(build [ name "yourFirstAzfApp"; service_plan plan ]) in
+  Arm.(build [ location North_europe; add_resource plan; add_resource app ])
+
+let () = Arm.quick_write "myFirstTemplate" deployment
+]}
+
+{@sh[
+dune exec ./infra.exe   # writes myFirstTemplate.json
+]}
+
+{!Azf_resources.Arm.quick_write} prints the error and exits on failure, which
+suits scripts. To handle errors yourself, match on the result and use
+{!Azf.Deployment.to_string} or {!Azf.Deployment.write_file}.
+
+{1 Adding resources}
+
+Settings, monitoring and storage are more builders and more [add_resource]
+calls. This is [examples/web_app.ml]:
+
+{[
+open Azf
+open Azf_resources
+
+let ( let* ) = Result.bind
+
+let deployment =
+  let* storage = Storage_account.(build [ name "azfexamplestorage" ]) in
+  let* plan =
+    Server_farm.(build [ name "azf-example-plan"; sku B1; os Linux ])
+  in
+  let* logs = Log_analytics.(build [ name "azf-example-logs" ]) in
+  let* ai = App_insights.(build [ name "azf-example-ai"; workspace logs ]) in
+  let* app =
+    Web_app.(
+      build
+        [
+          name "azf-example-app";
+          service_plan plan;
+          always_on true;
+          runtime (Dotnet "8.0");
+          add_setting "STORAGE_CONNECTION"
+            (Storage_account.connection_string storage);
+          add_secret_setting "DB_PASSWORD";
+          app_insights ai;
+        ])
+  in
+  Arm.(
+    build
+      [
+        location West_europe;
+        add_resource storage;
+        add_resource logs;
+        add_resource ai;
+        add_resource plan;
+        add_resource app;
+        add_output (Output.string "hostName" (Web_app.default_host_name app));
+      ])
+
+let () = Arm.quick_write "web_app" deployment
+]}
+
+The web app's settings refer to the storage account, so the template deploys
+the account first; see {{!page-concepts.dependencies}Dependencies and
+parameters}.
+
+{1 Resources}
+
+{table
+  {tr {th Module} {th ARM type}}
+  {tr {td {!Azf_resources.Storage_account}} {td [Microsoft.Storage/storageAccounts]}}
+  {tr {td {!Azf_resources.Server_farm}} {td [Microsoft.Web/serverfarms]}}
+  {tr {td {!Azf_resources.Web_app}} {td [Microsoft.Web/sites]}}
+  {tr {td {!Azf_resources.Log_analytics}} {td [Microsoft.OperationalInsights/workspaces]}}
+  {tr {td {!Azf_resources.App_insights}} {td [Microsoft.Insights/components] (workspace-based)}}
+  {tr {td {!Azf_resources.Cosmos_db}} {td [Microsoft.DocumentDB/databaseAccounts] (NoSQL), with [sqlDatabases] and [containers]}}
+}
+
+A resource no builder covers can be added as an {!Azf.Arm_resource.t} with
+{!Azf_resources.Arm.add_arm_resource}.

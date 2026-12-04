@@ -1,0 +1,53 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.3"
+      - name: install deps
+        run: opam install . --deps-only --with-doc
+      - name: build docs
+        run: |
+          set -o pipefail
+          opam exec -- dune build @doc 2>&1 | tee "$RUNNER_TEMP/doc.log"
+          if grep -q Warning "$RUNNER_TEMP/doc.log"; then
+            exit 1
+          fi
+      - name: assemble site
+        run: |
+          cp -R _build/default/_doc/_html site
+          chmod -R u+w site
+          printf '<!DOCTYPE html><meta http-equiv="refresh" content="0; url=azf/">\n' > site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
