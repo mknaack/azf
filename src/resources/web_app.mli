@@ -108,6 +108,7 @@ val condition : Azf.Arm_expression.t -> config -> config
 
 val identity : Azf.Identity.t -> config -> config
 (** The managed identity. *)
+
 val resource_id : t -> Azf.Resource_id.t
 
 val default_host_name : t -> Azf.Arm_expression.t
