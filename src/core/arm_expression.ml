@@ -67,6 +67,13 @@ let variables e =
   List.rev (collect [] e)
 
 let resource_group_location = Property (Call ("resourceGroup", []), "location")
+let resource_group_id = Property (Call ("resourceGroup", []), "id")
+let resource_group_name = Property (Call ("resourceGroup", []), "name")
+let subscription_id = Property (Call ("subscription", []), "subscriptionId")
+let tenant_id = Property (Call ("tenant", []), "tenantId")
+let unique_string args = Call ("uniqueString", args)
+let format template args = Call ("format", String template :: args)
+let to_lower e = Call ("toLower", [ e ])
 let quote s = "'" ^ String.concat "''" (String.split_on_char '\'' s) ^ "'"
 let call name args = name ^ "(" ^ String.concat ", " args ^ ")"
 
