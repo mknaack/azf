@@ -38,7 +38,8 @@ val is_external : t -> bool
 val child : t -> type_name:string -> Name.t -> t
 (** [child parent ~type_name name] adds a segment to [parent], e.g. a SQL
     database of a Cosmos DB account with
-    [~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"]. *)
+    [~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"]. A child
+    of an {!of_expression} id appends ["/<child type>/<name>"] to it. *)
 
 val type_name : t -> string
 val segments : t -> Name.t list
