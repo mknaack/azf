@@ -225,3 +225,32 @@ let%expect_test "expression names are compared exactly" =
     ok
     Resource Microsoft.Storage/storageAccounts "[parameters('name')]" is added more than once
     |}]
+
+let%expect_test "extension resources may share a name on different scopes" =
+  let settings scope =
+    {
+      (Storage_account.to_arm_resource
+         (Result.get_ok Storage_account.(build [ name "logs1" ])))
+      with
+      id =
+        Resource_id.make ~type_name:"Microsoft.Insights/diagnosticSettings"
+          "default";
+      scope = Some (Resource_id.make ~type_name:"Microsoft.Web/sites" scope);
+    }
+  in
+  let print r =
+    match r with
+    | Ok _ -> print_endline "ok"
+    | Error e -> print_endline (Error.to_string e)
+  in
+  print
+    Arm.(
+      build [ add_arm_resource (settings "a"); add_arm_resource (settings "b") ]);
+  print
+    Arm.(
+      build [ add_arm_resource (settings "a"); add_arm_resource (settings "A") ]);
+  [%expect
+    {|
+    ok
+    Resource Microsoft.Insights/diagnosticSettings "default" is added more than once
+    |}]

@@ -33,6 +33,23 @@ let name t =
   in
   match merge_literals separated with [ name ] -> name | parts -> Concat parts
 
+let relative t =
+  let namespace, types =
+    match String.split_on_char '/' t.type_name with
+    | namespace :: types -> (namespace, types)
+    | [] -> (t.type_name, [])
+  in
+  let parts =
+    Name.Literal namespace
+    :: List.concat
+         (List.mapi
+            (fun i segment ->
+              let type_part = Option.value (List.nth_opt types i) ~default:"" in
+              Name.Literal ("/" ^ type_part ^ "/") :: parts segment)
+            t.segments)
+  in
+  match merge_literals parts with [ name ] -> name | parts -> Concat parts
+
 let equal a b =
   String.equal a.type_name b.type_name
   && List.equal Name.equal a.segments b.segments

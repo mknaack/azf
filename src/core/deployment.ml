@@ -78,9 +78,7 @@ let dedup name xs =
 
 let all_variables (d : t) =
   let in_ids (r : Arm_resource.t) =
-    List.concat_map
-      (fun id -> Arm_expression.variables (Resource_id id))
-      (r.id :: r.depends_on)
+    List.concat_map Arm_expression.variables (Arm_resource.expressions r)
   in
   (* Only the declared (first) definition of a name contributes the variables
      its value uses. *)
@@ -109,9 +107,7 @@ let all_parameters (d : t) =
     (d.parameters
     @ List.concat_map
         (fun (r : Arm_resource.t) ->
-          List.concat_map
-            (fun id -> Arm_expression.parameters (Resource_id id))
-            (r.id :: r.depends_on)
+          List.concat_map Arm_expression.parameters (Arm_resource.expressions r)
           @ r.parameters)
         d.resources
     @ List.concat_map
@@ -139,7 +135,12 @@ let infer_depends_on resources (r : Arm_resource.t) =
     then depends_on @ [ id ]
     else depends_on
   in
-  { r with depends_on = List.fold_left add r.depends_on r.references }
+  {
+    r with
+    depends_on =
+      List.fold_left add r.depends_on
+        (r.references @ Arm_resource.implicit_references r);
+  }
 
 let to_string (d : t) =
   yojson_of_template

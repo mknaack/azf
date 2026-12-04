@@ -39,6 +39,8 @@ type config = {
   location : Azf.Location.t option;
   tags : (string * string) list;
   depends_on : Azf.Resource_id.t list;
+  condition : Azf.Arm_expression.t option;
+  identity : Azf.Identity.t option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -100,6 +102,12 @@ val location : Azf.Location.t -> config -> config
 val add_tag : string -> string -> config -> config
 val add_tags : (string * string) list -> config -> config
 val depends_on : Azf.Resource_id.t -> config -> config
+
+val condition : Azf.Arm_expression.t -> config -> config
+(** Deploy only when this is true, e.g. [Parameter deploy_x]. *)
+
+val identity : Azf.Identity.t -> config -> config
+(** The managed identity. *)
 val resource_id : t -> Azf.Resource_id.t
 
 val default_host_name : t -> Azf.Arm_expression.t
