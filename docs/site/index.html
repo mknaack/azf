@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+    <title>azf: Azure infrastructure as OCaml</title>
+    <meta name="description" content="Describe Azure resources with composable OCaml builders and emit ARM template JSON."/>
+    <link rel="stylesheet" href="odoc.support/odoc.css"/>
+    <script src="odoc.support/highlight.pack.js"></script>
+    <script>hljs.initHighlightingOnLoad();</script>
+    <style>
+      body.landing {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 0 1.5rem 4rem;
+        font-family: "Fira Sans", Helvetica, Arial, sans-serif;
+      }
+      .landing header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 1.25rem 0;
+      }
+      .landing header .brand {
+        font-family: "Fira Mono", monospace;
+        font-weight: 500;
+        font-size: 1.25rem;
+        color: var(--color);
+      }
+      .landing header nav a { margin-left: 1.5rem; }
+      .landing .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+        gap: 3rem;
+        align-items: center;
+        padding: 3rem 0 4rem;
+      }
+      .landing .hero > * { min-width: 0; }
+      .landing h1 {
+        font-family: "Fira Sans", Helvetica, Arial, sans-serif;
+        font-size: 2.75rem;
+        line-height: 1.15;
+        margin: 0 0 1rem;
+        box-shadow: none;
+      }
+      .landing .lead { font-size: 1.2rem; line-height: 1.6; margin: 0 0 2rem; }
+      .landing .actions a {
+        display: inline-block;
+        padding: 0.65rem 1.25rem;
+        margin: 0 0.75rem 0.75rem 0;
+        border-radius: 0.4rem;
+        border: 1px solid var(--link-color);
+        font-weight: 500;
+        text-decoration: none;
+      }
+      .landing .actions a.primary { background: var(--link-color); color: var(--main-background); }
+      .landing pre {
+        margin: 0;
+        padding: 1.25rem;
+        border-radius: 0.6rem;
+        background: var(--code-background);
+        font-size: 0.85rem;
+        line-height: 1.5;
+        overflow-x: auto;
+      }
+      .landing pre code, .landing pre code.hljs { padding: 0; background: none; }
+      .landing .install { margin-top: 1.5rem; }
+      .landing .install pre { padding: 0.75rem 1rem; font-size: 0.75rem; }
+      .landing h2 {
+        font-family: "Fira Sans", Helvetica, Arial, sans-serif;
+        font-size: 1.5rem;
+        box-shadow: none;
+        margin: 0 0 1.25rem;
+      }
+      .landing .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 1rem;
+        margin-bottom: 3rem;
+      }
+      .landing .cards a {
+        display: block;
+        padding: 1.25rem;
+        border: 1px solid var(--toc-list-border);
+        border-radius: 0.6rem;
+        color: var(--color);
+        text-decoration: none;
+      }
+      .landing .cards a:hover { border-color: var(--link-color); }
+      .landing .cards strong { display: block; margin-bottom: 0.4rem; color: var(--link-color); }
+      .landing .cards code { font-size: 0.95em; }
+      .landing footer { border-top: 1px solid var(--toc-list-border); padding-top: 1.5rem; font-size: 0.9rem; }
+      @media (max-width: 52rem) {
+        .landing .hero { grid-template-columns: 1fr; gap: 2rem; padding-top: 1.5rem; }
+      }
+    </style>
+  </head>
+  <body class="landing">
+    <header>
+      <a class="brand" href="./">azf</a>
+      <nav>
+        <a href="azf/getting_started.html">Guides</a>
+        <a href="azf/index.html#libraries">API</a>
+        <a href="https://github.com/mknaack/azf">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>Azure infrastructure as OCaml</h1>
+          <p class="lead">
+            Describe Azure resources with composable, type-checked builders and
+            emit ARM template JSON. Dependencies and parameters are worked out
+            for you. An OCaml port of
+            <a href="https://compositionalit.github.io/farmer/">Farmer</a>.
+          </p>
+          <div class="actions">
+            <a class="primary" href="azf/getting_started.html">Get started</a>
+            <a href="azf/index.html">Documentation</a>
+          </div>
+          <div class="install">
+            <pre><code class="language-sh">opam pin add azf https://github.com/mknaack/azf.git</code></pre>
+          </div>
+        </div>
+        <pre><code class="language-ocaml">open Azf_resources
+
+let ( let* ) = Result.bind
+
+let deployment =
+  let* plan = Server_farm.(build [ name "my-plan" ]) in
+  let* app =
+    Web_app.(build [ name "my-app"; service_plan plan ])
+  in
+  Arm.(build [ location North_europe;
+               add_resource plan;
+               add_resource app ])
+
+let () = Arm.quick_write "template" deployment</code></pre>
+      </section>
+
+      <h2>Guides</h2>
+      <div class="cards">
+        <a href="azf/getting_started.html"><strong>Getting started</strong>Install azf and write your first template.</a>
+        <a href="azf/concepts.html"><strong>Concepts</strong>Builders, names and expressions, dependencies and parameters.</a>
+        <a href="azf/deploying.html"><strong>Deploying</strong>Deploy a template with the Azure CLI.</a>
+      </div>
+
+      <h2>Libraries</h2>
+      <div class="cards">
+        <a href="azf/Azf/index.html"><strong><code>azf</code></strong>The template model: deployments, expressions, names, parameters, outputs.</a>
+        <a href="azf/Azf_resources/index.html"><strong><code>azf.resources</code></strong>Builders for storage, App Service, Log Analytics, App Insights and Cosmos DB.</a>
+        <a href="azf/Azf_deploy/index.html"><strong><code>azf.deploy</code></strong>Validate, preview and deploy templates with the Azure CLI.</a>
+      </div>
+    </main>
+
+    <footer>
+      MIT licensed. Built with <a href="https://github.com/ocaml/odoc">odoc</a>.
+    </footer>
+  </body>
+</html>

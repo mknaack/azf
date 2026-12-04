@@ -22,21 +22,11 @@ jobs:
           ocaml-compiler: "5.3"
       - name: install deps
         run: opam install . --deps-only --with-doc
-      - name: build docs
-        run: |
-          set -o pipefail
-          opam exec -- dune build @doc 2>&1 | tee "$RUNNER_TEMP/doc.log"
-          if grep -q Warning "$RUNNER_TEMP/doc.log"; then
-            exit 1
-          fi
-      - name: assemble site
-        run: |
-          cp -R _build/default/_doc/_html site
-          chmod -R u+w site
-          printf '<!DOCTYPE html><meta http-equiv="refresh" content="0; url=azf/">\n' > site/index.html
+      - name: build site
+        run: opam exec -- docs/site.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _build/site
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

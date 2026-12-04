@@ -23,7 +23,7 @@ let () = Arm.quick_write "myFirstTemplate" deployment
   parameters.
 - {{!page-deploying}Deploying}: deploy a template with the Azure CLI.
 
-{1 Libraries}
+{1:libraries Libraries}
 
 {2 [azf]}
 
