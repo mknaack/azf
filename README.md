@@ -2,7 +2,7 @@
 
 An OCaml port of [Farmer](https://compositionalit.github.io/farmer/): describe Azure resources with composable builders and emit ARM template JSON.
 
-Documentation: guides and API reference at https://mknaack.github.io/azf/, built from `docs/*.mld` and the `.mli` files with `dune build @doc` (open `_build/default/_doc/_html/azf/index.html`).
+Documentation: guides and API reference at https://mknaack.github.io/azf/, built from `docs/*.mld` and the `.mli` files by `docs/site.sh` into `_build/site` (preview with `python3 -m http.server -d _build/site`).
 
 ```ocaml
 open Azf_resources
