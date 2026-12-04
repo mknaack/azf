@@ -81,6 +81,16 @@ module Cosmos_db : sig
   val to_string : t -> string
 end
 
+module Private_endpoint : sig
+  type t =
+    | Missing_name
+    | Invalid_name of string
+    | Missing_target
+    | Missing_subnet
+
+  val to_string : t -> string
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -89,5 +99,6 @@ type t =
   | Log_analytics of Log_analytics.t
   | App_insights of App_insights.t
   | Cosmos_db of Cosmos_db.t
+  | Private_endpoint of Private_endpoint.t
 
 val to_string : t -> string

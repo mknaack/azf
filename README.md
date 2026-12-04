@@ -29,6 +29,7 @@ Dependencies and parameters are worked out from the expressions resources use: a
 | `Log_analytics` | `Microsoft.OperationalInsights/workspaces` |
 | `App_insights` | `Microsoft.Insights/components` (workspace-based) |
 | `Cosmos_db` | `Microsoft.DocumentDB/databaseAccounts` (NoSQL), with `sqlDatabases` and `containers` |
+| `Private_endpoint` | `Microsoft.Network/privateEndpoints`, with `privateDnsZoneGroups` |
 
 ```ocaml
 let* logs = Log_analytics.(build [ name "my-logs" ]) in
