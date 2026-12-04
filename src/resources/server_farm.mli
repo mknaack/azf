@@ -42,6 +42,7 @@ type config = {
   location : Azf.Location.t option;
   tags : (string * string) list;
   depends_on : Azf.Resource_id.t list;
+  condition : Azf.Arm_expression.t option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -84,6 +85,11 @@ val location : Azf.Location.t -> config -> config
 val add_tag : string -> string -> config -> config
 val add_tags : (string * string) list -> config -> config
 val depends_on : Azf.Resource_id.t -> config -> config
+
+val condition : Azf.Arm_expression.t -> config -> config
+(** Deploy only when this is true, e.g. [Parameter deploy_x]. See
+    {!Azf.Arm_resource.t.condition}. *)
+
 val resource_id : t -> Azf.Resource_id.t
 val is_linux : t -> bool
 val to_arm_resource : t -> Azf.Arm_resource.t

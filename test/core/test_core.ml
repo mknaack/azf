@@ -23,7 +23,7 @@ let%expect_test "child resource ids have one argument per name segment" =
 
 let%expect_test "expressions" =
   print_expr (Parameter (Parameter.string "appName"));
-  print_expr (Variables "prefix");
+  print_expr (Variable (Variable.make "prefix" (String "app")));
   print_expr (Resource_id site);
   print_expr (Property (Reference site, "defaultHostName"));
   print_expr
@@ -57,6 +57,9 @@ let%expect_test "resource id equality" =
 let minimal_resource : Arm_resource.t =
   {
     id = Resource_id.make ~type_name:"Microsoft.Web/serverfarms" "myplan";
+    condition = None;
+    scope = None;
+    identity = None;
     api_version = "2022-09-01";
     location = None;
     tags = [];
@@ -65,6 +68,7 @@ let minimal_resource : Arm_resource.t =
     depends_on = [];
     references = [];
     parameters = [];
+    variables = [];
     properties = `Assoc [];
   }
 
@@ -480,4 +484,211 @@ let%expect_test "parameters in explicit dependencies are added" =
       ],
       "outputs": {}
     }
+    |}]
+
+let%expect_test "variables used anywhere are added to the template" =
+  let env = Parameter.string ~default:"dev" "env" in
+  let prefix : Name.variable =
+    { name = "prefix"; value = Call ("toLower", [ Parameter env ]) }
+  in
+  let plan_name : Name.variable =
+    { name = "planName"; value = Concat [ Variable prefix; Literal "-plan" ] }
+  in
+  let workspace =
+    Variable.make "workspaceId"
+      (Resource_id
+         (Resource_id.of_name
+            ~type_name:"Microsoft.OperationalInsights/workspaces"
+            (Variable prefix)))
+  in
+  let resource =
+    {
+      minimal_resource with
+      id =
+        Resource_id.of_name ~type_name:"Microsoft.Web/serverfarms"
+          (Variable plan_name);
+      variables = Arm_expression.variables (Variable workspace);
+    }
+  in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_variable (Variable.make "unused" (Int 1));
+            Deployment.add_resource resource;
+            Deployment.add_output
+              (Output.string "prefix"
+                 (Variable (Variable.make "prefix" (String "ignored"))));
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "env": { "type": "string", "defaultValue": "dev" } },
+      "variables": {
+        "unused": 1,
+        "planName": "[concat(variables('prefix'), '-plan')]",
+        "prefix": "[toLower(parameters('env'))]",
+        "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('prefix'))]"
+      },
+      "resources": [
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "[variables('planName')]",
+          "properties": {}
+        }
+      ],
+      "outputs": {
+        "prefix": { "type": "string", "value": "[variables('prefix')]" }
+      }
+    }
+    |}]
+
+let%expect_test "only the declared variable definition is used" =
+  let unused = Parameter.string "unused" in
+  let inner = Variable.make "inner" (Parameter unused) in
+  let output name value = Deployment.add_output (Output.string name value) in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_variable (Variable.make "x" (String "kept"));
+            output "x" (Variable (Variable.make "x" (Variable inner)));
+            output "inner" (Variable (Variable.make "inner" (String "own")));
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {},
+      "variables": { "x": "kept", "inner": "own" },
+      "resources": [],
+      "outputs": {
+        "x": { "type": "string", "value": "[variables('x')]" },
+        "inner": { "type": "string", "value": "[variables('inner')]" }
+      }
+    }
+    |}]
+
+let%expect_test "condition, scope and identity" =
+  let enable = Parameter.bool ~default:true "enableAuth" in
+  let site_name = Parameter.string "siteName" in
+  let site =
+    Resource_id.of_name ~type_name:"Microsoft.Web/sites" (Parameter site_name)
+  in
+  let uai =
+    Resource_id.make
+      ~type_name:"Microsoft.ManagedIdentity/userAssignedIdentities" "app-id"
+  in
+  let site_resource =
+    {
+      minimal_resource with
+      id = site;
+      identity = Some (System_and_user_assigned [ uai ]);
+    }
+  in
+  let uai_resource = { minimal_resource with id = uai } in
+  let diagnostics =
+    {
+      minimal_resource with
+      id =
+        Resource_id.make ~type_name:"Microsoft.Insights/diagnosticSettings"
+          "default";
+      condition = Some (Parameter enable);
+      scope = Some site;
+    }
+  in
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_resources
+              [ diagnostics; site_resource; uai_resource ];
+          ]));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "enableAuth": { "type": "bool", "defaultValue": true },
+        "siteName": { "type": "string" }
+      },
+      "resources": [
+        {
+          "condition": "[parameters('enableAuth')]",
+          "type": "Microsoft.Insights/diagnosticSettings",
+          "apiVersion": "2022-09-01",
+          "name": "default",
+          "scope": "[concat('Microsoft.Web/sites/', parameters('siteName'))]",
+          "dependsOn": [
+            "[resourceId('Microsoft.Web/sites', parameters('siteName'))]"
+          ],
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "[parameters('siteName')]",
+          "identity": {
+            "type": "SystemAssigned, UserAssigned",
+            "userAssignedIdentities": {
+              "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]": {}
+            }
+          },
+          "dependsOn": [
+            "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]"
+          ],
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+          "apiVersion": "2022-09-01",
+          "name": "app-id",
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
+let%expect_test "relative resource ids" =
+  let print id =
+    print_endline (Arm_expression.name_to_string (Resource_id.relative id))
+  in
+  print (Resource_id.make ~type_name:"Microsoft.Web/sites" "myapp");
+  print
+    (Resource_id.child
+       (Resource_id.of_name ~type_name:"Microsoft.DocumentDB/databaseAccounts"
+          (Parameter (Parameter.string "account")))
+       ~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlDatabases"
+       (Literal "shop"));
+  [%expect
+    {|
+    Microsoft.Web/sites/myapp
+    [concat('Microsoft.DocumentDB/databaseAccounts/', parameters('account'), '/sqlDatabases/shop')]
+    |}]
+
+let%expect_test "identities" =
+  let print i =
+    print_endline
+      (Yojson.Safe.to_string
+         (Identity.yojson_of_t ~resource_type:"Microsoft.Web/sites" i))
+  in
+  print None_;
+  print System_assigned;
+  print
+    (User_assigned
+       [
+         Resource_id.make
+           ~type_name:"Microsoft.ManagedIdentity/userAssignedIdentities" "a";
+       ]);
+  [%expect
+    {|
+    {"type":"None"}
+    {"type":"SystemAssigned"}
+    {"type":"UserAssigned","userAssignedIdentities":{"[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'a')]":{}}}
     |}]

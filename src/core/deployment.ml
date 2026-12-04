@@ -3,14 +3,16 @@ open Ppx_yojson_conv_lib.Yojson_conv.Primitives
 type t = {
   resources : Arm_resource.t list;
   parameters : Parameter.t list;
+  variables : Variable.t list;
   outputs : Output.t list;
 }
 
-let empty = { resources = []; parameters = []; outputs = [] }
+let empty = { resources = []; parameters = []; variables = []; outputs = [] }
 let build transformers = List.fold_left (fun d f -> f d) empty transformers
 let add_resources rs d = { d with resources = d.resources @ rs }
 let add_resource r = add_resources [ r ]
 let add_parameter p d = { d with parameters = d.parameters @ [ p ] }
+let add_variable v d = { d with variables = d.variables @ [ v ] }
 let add_output o d = { d with outputs = d.outputs @ [ o ] }
 
 let schema =
@@ -47,6 +49,7 @@ type template = {
   schema : string; [@key "$schema"]
   content_version : string; [@key "contentVersion"]
   parameters : parameter named;
+  variables : Arm_expression.t named; [@yojson_drop_if is_empty]
   resources : Arm_resource.t list;
   outputs : output named;
 }
@@ -65,21 +68,51 @@ let to_parameter (p : Parameter.t) =
       metadata = Option.map (fun description -> { description }) p.description;
     } )
 
-let all_parameters (d : t) =
-  let add params (p : Parameter.t) =
-    if List.exists (fun (q : Parameter.t) -> String.equal p.name q.name) params
-    then params
-    else params @ [ p ]
+(* First wins when two share a name. *)
+let dedup name xs =
+  List.fold_left
+    (fun kept x ->
+      if List.exists (fun y -> String.equal (name x) (name y)) kept then kept
+      else kept @ [ x ])
+    [] xs
+
+let all_variables (d : t) =
+  let in_ids (r : Arm_resource.t) =
+    List.concat_map Arm_expression.variables (Arm_resource.expressions r)
   in
-  List.fold_left add []
+  (* Only the declared (first) definition of a name contributes the variables
+     its value uses. *)
+  let rec declare declared = function
+    | [] -> declared
+    | (v : Variable.t) :: rest
+      when List.exists
+             (fun (w : Variable.t) -> String.equal v.name w.name)
+             declared ->
+        declare declared rest
+    | v :: rest ->
+        declare (declared @ [ v ]) (Arm_expression.variables v.value @ rest)
+  in
+  declare []
+    (d.variables
+    @ List.concat_map
+        (fun (r : Arm_resource.t) -> in_ids r @ r.variables)
+        d.resources
+    @ List.concat_map
+        (fun (o : Output.t) -> Arm_expression.variables o.value)
+        d.outputs)
+
+let all_parameters (d : t) =
+  dedup
+    (fun (p : Parameter.t) -> p.name)
     (d.parameters
     @ List.concat_map
         (fun (r : Arm_resource.t) ->
-          List.concat_map
-            (fun id -> Arm_expression.parameters (Resource_id id))
-            (r.id :: r.depends_on)
+          List.concat_map Arm_expression.parameters (Arm_resource.expressions r)
           @ r.parameters)
         d.resources
+    @ List.concat_map
+        (fun (v : Variable.t) -> Arm_expression.parameters v.value)
+        (all_variables d)
     @ List.concat_map
         (fun (o : Output.t) -> Arm_expression.parameters o.value)
         d.outputs)
@@ -102,7 +135,12 @@ let infer_depends_on resources (r : Arm_resource.t) =
     then depends_on @ [ id ]
     else depends_on
   in
-  { r with depends_on = List.fold_left add r.depends_on r.references }
+  {
+    r with
+    depends_on =
+      List.fold_left add r.depends_on
+        (r.references @ Arm_resource.implicit_references r);
+  }
 
 let to_string (d : t) =
   yojson_of_template
@@ -110,6 +148,8 @@ let to_string (d : t) =
       schema;
       content_version = "1.0.0.0";
       parameters = List.map to_parameter (all_parameters d);
+      variables =
+        List.map (fun (v : Variable.t) -> (v.name, v.value)) (all_variables d);
       resources = List.map (infer_depends_on d.resources) d.resources;
       outputs = List.map to_output d.outputs;
     }

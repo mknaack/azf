@@ -9,6 +9,7 @@ type config = {
   location : Location.t option;
   tags : (string * string) list;
   depends_on : Resource_id.t list;
+  condition : Arm_expression.t option;
 }
 
 type state = {
@@ -31,6 +32,7 @@ let default =
     location = None;
     tags = [];
     depends_on = [];
+    condition = None;
   }
 
 let is_invalid_char = function
@@ -67,6 +69,7 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
+let condition e c = { c with condition = Some e }
 
 let resource_id t =
   Resource_id.of_name ~type_name (Resource.state t).component_name
@@ -96,6 +99,9 @@ let arm_resource { component_name; workspace; config = c } ~location :
   let expressions = [ location; workspace_id ] in
   {
     id = Resource_id.of_name ~type_name component_name;
+    condition = c.condition;
+    scope = None;
+    identity = None;
     api_version;
     location = Some location;
     tags = c.tags;
@@ -104,6 +110,7 @@ let arm_resource { component_name; workspace; config = c } ~location :
     depends_on = c.depends_on;
     references = List.concat_map Arm_expression.resource_ids expressions;
     parameters = List.concat_map Arm_expression.parameters expressions;
+    variables = List.concat_map Arm_expression.variables expressions;
     properties =
       yojson_of_properties
         {

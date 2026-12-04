@@ -16,8 +16,8 @@ type config
 
 val build : (config -> config) list -> (Azf.Deployment.t, Error.t) result
 (** Applies the transformers in order. Fails if two resources have the same type
-    and name, ignoring case in literal names as Azure does. Expression names are
-    compared exactly. *)
+    and name (and [scope], for extension resources), ignoring case in literal
+    names as Azure does. Expression names are compared exactly. *)
 
 val location : Azf.Location.t -> config -> config
 (** Where resources built without a [location] go. Defaults to the resource
@@ -31,6 +31,9 @@ val add_arm_resource : Azf.Arm_resource.t -> config -> config
 
 val add_parameter : Azf.Parameter.t -> config -> config
 (** Only needed for parameters no resource or output uses. *)
+
+val add_variable : Azf.Variable.t -> config -> config
+(** Only needed for variables no resource or output uses. *)
 
 val add_output : Azf.Output.t -> config -> config
 

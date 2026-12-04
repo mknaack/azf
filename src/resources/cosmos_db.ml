@@ -197,6 +197,8 @@ type config = {
   location : Location.t option;
   tags : (string * string) list;
   depends_on : Resource_id.t list;
+  condition : Arm_expression.t option;
+  identity : Identity.t option;
 }
 
 type state = { account_name : Name.t; config : config }
@@ -217,6 +219,8 @@ let default =
     location = None;
     tags = [];
     depends_on = [];
+    condition = None;
+    identity = None;
   }
 
 let is_name_char = function 'a' .. 'z' | '0' .. '9' | '-' -> true | _ -> false
@@ -261,6 +265,8 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
+let condition e c = { c with condition = Some e }
+let identity i c = { c with identity = Some i }
 let state_resource_id state = Resource_id.of_name ~type_name state.account_name
 let resource_id t = state_resource_id (Resource.state t)
 
@@ -320,9 +326,12 @@ type container_properties = {
 }
 [@@deriving yojson_of]
 
-let child ~id ~parent properties : Arm_resource.t =
+let child ~condition ~id ~parent properties : Arm_resource.t =
   {
     id;
+    condition;
+    scope = None;
+    identity = None;
     api_version;
     location = None;
     tags = [];
@@ -331,12 +340,13 @@ let child ~id ~parent properties : Arm_resource.t =
     depends_on = [];
     references = [ parent ];
     parameters = [];
+    variables = [];
     properties;
   }
 
-let container_resource ~database_id (container : Container.t) =
+let container_resource ~condition ~database_id (container : Container.t) =
   let c = container.config in
-  child
+  child ~condition
     ~id:
       (Resource_id.child database_id ~type_name:container_type_name
          (Literal container.container_name))
@@ -359,9 +369,9 @@ let container_resource ~database_id (container : Container.t) =
          options = Option.map Throughput.options c.throughput;
        })
 
-let database_resources ~account_id (db : Database.t) =
+let database_resources ~condition ~account_id (db : Database.t) =
   let database =
-    child
+    child ~condition
       ~id:
         (Resource_id.child account_id ~type_name:database_type_name
            (Literal db.database_name))
@@ -374,7 +384,8 @@ let database_resources ~account_id (db : Database.t) =
   in
   database
   :: List.map
-       (container_resource ~database_id:(Arm_resource.resource_id database))
+       (container_resource ~condition
+          ~database_id:(Arm_resource.resource_id database))
        db.config.containers
 
 let account_resource { account_name; config = c } ~location : Arm_resource.t =
@@ -383,6 +394,9 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
   in
   {
     id = Resource_id.of_name ~type_name account_name;
+    condition = c.condition;
+    scope = None;
+    identity = c.identity;
     api_version;
     location = Some location;
     tags = c.tags;
@@ -391,6 +405,7 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
     depends_on = c.depends_on;
     references = Arm_expression.resource_ids location;
     parameters = Arm_expression.parameters location;
+    variables = Arm_expression.variables location;
     properties =
       yojson_of_properties
         {
@@ -415,7 +430,8 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
 let emit state ~location =
   account_resource state ~location
   :: List.concat_map
-       (database_resources ~account_id:(state_resource_id state))
+       (database_resources ~condition:state.config.condition
+          ~account_id:(state_resource_id state))
        state.config.databases
 
 let build transformers =

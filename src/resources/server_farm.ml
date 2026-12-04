@@ -57,6 +57,7 @@ type config = {
   location : Location.t option;
   tags : (string * string) list;
   depends_on : Resource_id.t list;
+  condition : Arm_expression.t option;
 }
 
 type state = { farm_name : Name.t; config : config }
@@ -74,6 +75,7 @@ let default =
     location = None;
     tags = [];
     depends_on = [];
+    condition = None;
   }
 
 let is_name_char = function
@@ -95,6 +97,7 @@ let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
+let condition e c = { c with condition = Some e }
 let resource_id t = Resource_id.of_name ~type_name (Resource.state t).farm_name
 let is_linux t = (Resource.state t).config.os = Os.Linux
 
@@ -106,6 +109,9 @@ let arm_resource { farm_name; config = c } ~location : Arm_resource.t =
   in
   {
     id = Resource_id.of_name ~type_name farm_name;
+    condition = c.condition;
+    scope = None;
+    identity = None;
     api_version;
     location = Some location;
     tags = c.tags;
@@ -117,6 +123,7 @@ let arm_resource { farm_name; config = c } ~location : Arm_resource.t =
     depends_on = c.depends_on;
     references = Arm_expression.resource_ids location;
     parameters = Arm_expression.parameters location;
+    variables = Arm_expression.variables location;
     properties = yojson_of_properties { reserved = c.os = Os.Linux };
   }
 
