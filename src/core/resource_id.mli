@@ -18,6 +18,23 @@ val of_name : type_name:string -> Name.t -> t
     e.g. [of_name ~type_name:"Microsoft.Web/sites" (Parameter site)] is
     [resourceId('Microsoft.Web/sites', parameters('siteName'))]. *)
 
+val in_group :
+  ?subscription:Name.t ->
+  resource_group:Name.t ->
+  type_name:string ->
+  Name.t ->
+  t
+(** A resource in another resource group (and subscription), e.g. a hub
+    network's subnet. Emitted as [resourceId(sub, rg, 'type', ...)]. *)
+
+val of_expression : type_name:string -> Name.t -> t
+(** A full resource id, e.g. [of_expression ~type_name (Parameter subnet_id)].
+    Emitted as-is instead of as a [resourceId()] call. *)
+
+val is_external : t -> bool
+(** Made by {!in_group} or {!of_expression}. Such resources are never deployed
+    by the same template, so they are never added to [dependsOn]. *)
+
 val child : t -> type_name:string -> Name.t -> t
 (** [child parent ~type_name name] adds a segment to [parent], e.g. a SQL
     database of a Cosmos DB account with
@@ -25,6 +42,12 @@ val child : t -> type_name:string -> Name.t -> t
 
 val type_name : t -> string
 val segments : t -> Name.t list
+
+val group_arguments : t -> Name.t list
+(** The subscription and resource group given to {!in_group}, otherwise []. *)
+
+val full : t -> Name.t option
+(** The id given to {!of_expression}. *)
 
 val name : t -> Name.t
 (** The full resource name, with segments joined by ["/"]: a [Literal] when all
@@ -38,4 +61,4 @@ val relative : t -> Name.t
      '/sqlDatabases/shop')]]. *)
 
 val equal : t -> t -> bool
-(** Same type and segments ({!Name.equal}). *)
+(** Same type, segments and resource group ({!Name.equal}). *)

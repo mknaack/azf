@@ -23,7 +23,11 @@ let rec of_name : Name.t -> t = function
 and of_name_variable (v : Name.variable) =
   { name = v.name; value = of_name v.value }
 
-let segments id = List.map of_name (Resource_id.segments id)
+let segments id =
+  List.map of_name
+    (Option.to_list (Resource_id.full id)
+    @ Resource_id.group_arguments id
+    @ Resource_id.segments id)
 
 let resource_ids e =
   let add ids id =
@@ -78,8 +82,13 @@ let quote s = "'" ^ String.concat "''" (String.split_on_char '\'' s) ^ "'"
 let call name args = name ^ "(" ^ String.concat ", " args ^ ")"
 
 let rec resource_id_call id =
-  call "resourceId"
-    (quote (Resource_id.type_name id) :: List.map inner (segments id))
+  match Resource_id.full id with
+  | Some full -> inner (of_name full)
+  | None ->
+      call "resourceId"
+        (List.map inner (List.map of_name (Resource_id.group_arguments id))
+        @ quote (Resource_id.type_name id)
+          :: List.map inner (List.map of_name (Resource_id.segments id)))
 
 and inner = function
   | String s -> quote s

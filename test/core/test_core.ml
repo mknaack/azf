@@ -730,3 +730,68 @@ let%expect_test "function helpers in resource names" =
   print_endline (Arm_expression.to_string (Resource_id id));
   [%expect
     {| [resourceId('Microsoft.Storage/storageAccounts', format('st{0}', uniqueString(resourceGroup().id)))] |}]
+
+let%expect_test "resource ids in other resource groups" =
+  let rg = Parameter.string "hubRg" in
+  let subnet =
+    Resource_id.in_group ~resource_group:(Parameter rg)
+      ~type_name:"Microsoft.Network/virtualNetworks/subnets"
+      (Literal "vnet/default")
+  in
+  let other_sub =
+    Resource_id.in_group ~subscription:(Literal "sub")
+      ~resource_group:(Literal "rg") ~type_name:"Microsoft.Web/sites"
+      (Literal "myapp")
+  in
+  let full =
+    Resource_id.of_expression ~type_name:"Microsoft.Network/privateDnsZones"
+      (Parameter (Parameter.string "zoneId"))
+  in
+  List.iter
+    (fun id -> print_endline (Arm_expression.to_string (Resource_id id)))
+    [ subnet; other_sub; full ];
+  let same_name = Resource_id.make ~type_name:"Microsoft.Web/sites" "myapp" in
+  Printf.printf "%b %b\n"
+    (Resource_id.equal other_sub same_name)
+    (Resource_id.is_external other_sub);
+  print_endline
+    (Deployment.to_string
+       (Deployment.build
+          [
+            Deployment.add_resources
+              [
+                { minimal_resource with id = same_name };
+                {
+                  minimal_resource with
+                  references = [ subnet; other_sub; full ];
+                  depends_on = [];
+                };
+              ];
+          ]));
+  [%expect
+    {|
+    [resourceId(parameters('hubRg'), 'Microsoft.Network/virtualNetworks/subnets', 'vnet', 'default')]
+    [resourceId('sub', 'rg', 'Microsoft.Web/sites', 'myapp')]
+    [parameters('zoneId')]
+    false true
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {},
+      "resources": [
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "myapp",
+          "properties": {}
+        },
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "myplan",
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]

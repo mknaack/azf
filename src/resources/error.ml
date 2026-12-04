@@ -176,6 +176,25 @@ module Cosmos_db = struct
           ttl
 end
 
+module Private_endpoint = struct
+  type t =
+    | Missing_name
+    | Invalid_name of string
+    | Missing_target
+    | Missing_subnet
+
+  let to_string = function
+    | Missing_name -> "Private endpoint name is required"
+    | Invalid_name name ->
+        Printf.sprintf
+          "Invalid private endpoint name %S: must be 2-64 characters, letters, \
+           digits, underscores, periods and hyphens only, starting with a \
+           letter or digit and ending with a letter, digit or underscore"
+          name
+    | Missing_target -> "Private endpoint target is required"
+    | Missing_subnet -> "Private endpoint subnet is required"
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -184,6 +203,7 @@ type t =
   | Log_analytics of Log_analytics.t
   | App_insights of App_insights.t
   | Cosmos_db of Cosmos_db.t
+  | Private_endpoint of Private_endpoint.t
 
 let to_string = function
   | Storage_account e -> Storage_account.to_string e
@@ -193,3 +213,4 @@ let to_string = function
   | Log_analytics e -> Log_analytics.to_string e
   | App_insights e -> App_insights.to_string e
   | Cosmos_db e -> Cosmos_db.to_string e
+  | Private_endpoint e -> Private_endpoint.to_string e
