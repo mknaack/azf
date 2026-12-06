@@ -84,6 +84,9 @@ let%expect_test "validation" =
     Server_farm.(
       build [ name "myplan"; sku P1v3; capacity 3; zone_redundant true ]);
     Server_farm.(build [ name "myplan"; sku B1; zone_redundant false ]);
+    Server_farm.(build [ name "myplan"; sku B1; per_site_scaling true ]);
+    Server_farm.(build [ name "myplan"; sku B1; per_site_scaling false ]);
+    Server_farm.(build [ name "myplan"; sku S1; per_site_scaling true ]);
     Server_farm.(build [ name "myplan"; sku S1; elastic_scale true ]);
     Server_farm.(
       build
@@ -110,6 +113,9 @@ let%expect_test "validation" =
     Server farm SKU S1 does not support zone redundancy: use a Premium SKU
     Zone-redundant server farm capacity 1: must be at least 2
     ok myplan
+    ok myplan
+    ok myplan
+    Server farm SKU B1 does not support per-site scaling: use a Standard or Premium SKU
     ok myplan
     ok myplan
     Server farm SKU S1 does not support elastic scale: use a Premium SKU

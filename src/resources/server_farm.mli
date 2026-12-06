@@ -82,8 +82,9 @@ val validate_name : string -> (string, Error.t) result
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
     [capacity] must be at least 1. Zone redundancy and elastic scale need a
-    Premium SKU, zone redundancy needs at least 2 workers, and
-    [maximum_elastic_worker_count] can't be below [capacity]. *)
+    Premium SKU, per-site scaling needs Standard or Premium, zone redundancy
+    needs at least 2 workers, and [maximum_elastic_worker_count] can't be below
+    [capacity]. *)
 
 val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)
@@ -118,7 +119,7 @@ val zone_redundant : bool -> config -> config
 
 val per_site_scaling : bool -> config -> config
 (** [perSiteScaling]: let each app choose how many of the plan's workers it runs
-    on. *)
+    on. Needs a Standard or Premium SKU. *)
 
 val elastic_scale : bool -> config -> config
 (** [elasticScaleEnabled]: App Service automatic scaling. Needs a Premium SKU.
