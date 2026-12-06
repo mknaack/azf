@@ -35,6 +35,10 @@ module Web_app : sig
         (** The Easy Auth client secret setting name isn't an app setting. *)
     | Invalid_custom_domain of string
     | Duplicate_custom_domain of string
+    | Custom_domain_requires_shared of string
+        (** A custom domain on a Free plan (with this SKU). *)
+    | Ssl_binding_requires_basic of string
+        (** An [Sni] binding on a Shared plan (with this SKU). *)
 
   val to_string : t -> string
 end

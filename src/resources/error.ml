@@ -36,6 +36,8 @@ module Web_app = struct
     | Missing_auth_secret_setting of string
     | Invalid_custom_domain of string
     | Duplicate_custom_domain of string
+    | Custom_domain_requires_shared of string
+    | Ssl_binding_requires_basic of string
 
   let to_string = function
     | Missing_name -> "Web app name is required"
@@ -61,6 +63,12 @@ module Web_app = struct
         Printf.sprintf "Invalid custom domain %S: must be a host name" host
     | Duplicate_custom_domain host ->
         Printf.sprintf "Custom domain %S is added more than once" host
+    | Custom_domain_requires_shared sku ->
+        Printf.sprintf
+          "Custom domains require a Shared or higher service plan, not %s" sku
+    | Ssl_binding_requires_basic sku ->
+        Printf.sprintf
+          "SNI SSL bindings require a Basic or higher service plan, not %s" sku
 end
 
 module Arm = struct
