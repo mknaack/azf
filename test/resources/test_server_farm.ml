@@ -192,7 +192,8 @@ let%expect_test "premium skus" =
         (Server_farm.Sku.tier sku)
         (Server_farm.Sku.family sku)
         (Server_farm.Sku.is_premium sku));
-  [%expect {|
+  [%expect
+    {|
     P0v3 PremiumV3 Pv3 true
     P1mv3 PremiumV3 Pmv3 true
     P5mv3 PremiumV3 Pmv3 true
