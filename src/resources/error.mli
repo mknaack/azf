@@ -96,6 +96,11 @@ module Diagnostic_settings : sig
     | Missing_name
     | Missing_target
     | Missing_destination
+    | External_target
+        (** The target is in another resource group; [scope] can't reach it. *)
+    | Mixed_log_selection
+        (** [Category] logs mixed with a category group ([All_logs], [Audit]).
+        *)
     | Missing_categories  (** Neither logs nor metrics. *)
 
   val to_string : t -> string

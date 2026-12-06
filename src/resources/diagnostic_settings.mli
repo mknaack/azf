@@ -49,7 +49,9 @@ val default : config
 
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result. A
-    name, target, workspace and at least one log or metric are required. *)
+    name, a target in this resource group, a workspace and at least one log or
+    metric are required. Logs are either [Category]s or category groups, not
+    both. *)
 
 val name : string -> config -> config
 val name_of : Azf.Name.t -> config -> config

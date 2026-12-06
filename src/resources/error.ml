@@ -200,12 +200,18 @@ module Diagnostic_settings = struct
     | Missing_name
     | Missing_target
     | Missing_destination
+    | External_target
+    | Mixed_log_selection
     | Missing_categories
 
   let to_string = function
     | Missing_name -> "Diagnostic settings name is required"
     | Missing_target -> "Diagnostic settings target is required"
     | Missing_destination -> "Diagnostic settings workspace is required"
+    | External_target ->
+        "Diagnostic settings target must be in the deployment's resource group"
+    | Mixed_log_selection ->
+        "Diagnostic settings can't mix log categories and category groups"
     | Missing_categories ->
         "Diagnostic settings need at least one log or metric category"
 end

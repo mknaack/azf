@@ -23,7 +23,7 @@ let%expect_test "web app logs to a workspace" =
              target (Web_app.resource_id app);
              workspace logs;
              add_log (Category "AppServiceHTTPLogs");
-             add_log All_logs;
+             add_log (Category "AppServiceConsoleLogs");
              add_metric All_metrics;
            ])
      in
@@ -105,7 +105,7 @@ let%expect_test "web app logs to a workspace" =
             "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', 'my-logs')]",
             "logs": [
               { "category": "AppServiceHTTPLogs", "enabled": true },
-              { "categoryGroup": "allLogs", "enabled": true }
+              { "category": "AppServiceConsoleLogs", "enabled": true }
             ],
             "metrics": [ { "category": "AllMetrics", "enabled": true } ]
           }
@@ -159,6 +159,25 @@ let%expect_test "validation" =
   check
     Diagnostic_settings.
       [ name "d"; target site; workspace_id ws; add_log Audit ];
+  check
+    Diagnostic_settings.
+      [
+        name "d";
+        target site;
+        workspace_id ws;
+        add_log (Category "AppServiceHTTPLogs");
+        add_log All_logs;
+      ];
+  check
+    Diagnostic_settings.
+      [
+        name "d";
+        target
+          (Resource_id.in_group ~resource_group:(Literal "other")
+             ~type_name:"Microsoft.Web/sites" (Literal "app"));
+        workspace_id ws;
+        add_metric All_metrics;
+      ];
   [%expect
     {|
     Diagnostic settings name is required
@@ -166,4 +185,6 @@ let%expect_test "validation" =
     Diagnostic settings workspace is required
     Diagnostic settings need at least one log or metric category
     ok
+    Diagnostic settings can't mix log categories and category groups
+    Diagnostic settings target must be in the deployment's resource group
     |}]
