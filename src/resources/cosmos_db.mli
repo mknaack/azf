@@ -38,10 +38,11 @@ module Consistency : sig
 end
 
 module Tls_version : sig
-  type t = Tls_1_0 | Tls_1_1 | Tls_1_2
+  type t =
+    | Tls_1_2  (** Azure Cosmos DB has retired TLS 1.0 and 1.1 as minimums. *)
 
   val to_string : t -> string
-  (** ["Tls"], ["Tls11"] or ["Tls12"], as [minimalTlsVersion] takes them. *)
+  (** ["Tls12"], as [minimalTlsVersion] takes it. *)
 end
 
 module Backup_policy : sig
