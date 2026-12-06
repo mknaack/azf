@@ -83,8 +83,8 @@ val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
     [capacity] must be at least 1. Zone redundancy and elastic scale need a
     Premium SKU, per-site scaling needs Standard or Premium, zone redundancy
-    needs at least 2 workers, and [maximum_elastic_worker_count] can't be below
-    [capacity]. *)
+    needs at least 2 workers, and [maximum_elastic_worker_count] must be at
+    least [capacity] and, with [elastic_scale], at most 30. *)
 
 val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)
@@ -127,7 +127,7 @@ val elastic_scale : bool -> config -> config
 
 val maximum_elastic_worker_count : int -> config -> config
 (** [maximumElasticWorkerCount]: the most workers automatic scaling may use; at
-    least {!val-capacity}. *)
+    least {!val-capacity} and, with {!val-elastic_scale}, at most 30. *)
 
 val target_worker_count : int -> config -> config
 (** [targetWorkerCount]. *)
