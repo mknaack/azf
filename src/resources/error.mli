@@ -20,7 +20,7 @@ module Server_farm : sig
     | Zone_redundancy_unsupported of string
         (** Zone redundancy on a non-Premium SKU (named here). *)
     | Zone_redundancy_capacity of int
-        (** Zone redundancy with fewer than 3 workers. *)
+        (** Zone redundancy with fewer than 2 workers. *)
     | Elastic_scale_unsupported of string
         (** Elastic scale on a non-Premium SKU (named here). *)
     | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }

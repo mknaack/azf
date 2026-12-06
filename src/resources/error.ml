@@ -37,7 +37,7 @@ module Server_farm = struct
           sku
     | Zone_redundancy_capacity n ->
         Printf.sprintf
-          "Zone-redundant server farm capacity %d: must be at least 3" n
+          "Zone-redundant server farm capacity %d: must be at least 2" n
     | Elastic_scale_unsupported sku ->
         Printf.sprintf
           "Server farm SKU %s does not support elastic scale: use a Premium SKU"
