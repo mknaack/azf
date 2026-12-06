@@ -94,7 +94,15 @@ and joined_name t =
 let rec relative t =
   match t.group with
   | Full id -> id
-  | Current | Group _ | Extension _ -> relative_name t
+  | Extension scope -> (
+      match
+        merge_literals
+          (parts (relative scope)
+          @ (Name.Literal "/providers/" :: parts (relative_name t)))
+      with
+      | [ name ] -> name
+      | parts -> Concat parts)
+  | Current | Group _ -> relative_name t
 
 and relative_name t =
   let namespace, types =

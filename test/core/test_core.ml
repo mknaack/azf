@@ -805,3 +805,26 @@ let%expect_test "children of full resource ids" =
   in
   print_endline (Arm_expression.to_string (Resource_id subnet));
   [%expect {| [concat(parameters('vnetId'), '/subnets/', 'pe')] |}]
+
+let%expect_test "extension on an extension" =
+  let site = Resource_id.make ~type_name:"Microsoft.Web/sites" "myapp" in
+  let settings =
+    Resource_id.extension ~scope:site
+      ~type_name:"Microsoft.Insights/diagnosticSettings" (Literal "default")
+  in
+  let lock =
+    Resource_id.extension ~scope:settings
+      ~type_name:"Microsoft.Authorization/locks" (Literal "nodelete")
+  in
+  print_endline
+    (Yojson.Safe.to_string
+       (Arm_expression.yojson_of_t
+          (Arm_expression.of_name (Resource_id.relative lock))));
+  print_endline
+    (Yojson.Safe.to_string
+       (Arm_expression.yojson_of_t (Arm_expression.Resource_id lock)));
+  [%expect
+    {|
+    "Microsoft.Web/sites/myapp/providers/Microsoft.Insights/diagnosticSettings/default/providers/Microsoft.Authorization/locks/nodelete"
+    "[extensionResourceId(extensionResourceId(resourceId('Microsoft.Web/sites', 'myapp'), 'Microsoft.Insights/diagnosticSettings', 'default'), 'Microsoft.Authorization/locks', 'nodelete')]"
+    |}]
