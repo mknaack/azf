@@ -91,6 +91,22 @@ let%expect_test "validation" =
     Server_farm.(
       build
         [ name "myplan"; sku P1v2; capacity 3; maximum_elastic_worker_count 2 ]);
+    Server_farm.(
+      build
+        [
+          name "myplan";
+          sku P1v3;
+          elastic_scale true;
+          maximum_elastic_worker_count 31;
+        ]);
+    Server_farm.(
+      build
+        [
+          name "myplan";
+          sku P1v3;
+          elastic_scale true;
+          maximum_elastic_worker_count 30;
+        ]);
     Server_farm.(build [ name "myplan"; target_worker_count (-1) ]);
   ]
   |> List.iter (function
@@ -120,6 +136,8 @@ let%expect_test "validation" =
     ok myplan
     Server farm SKU S1 does not support elastic scale: use a Premium SKU
     Server farm maximum elastic worker count 2: must be at least the capacity 3
+    Server farm maximum elastic worker count 31: automatic scaling allows at most 30
+    ok myplan
     Invalid server farm target worker count -1: must be at least 0
     |}]
 
