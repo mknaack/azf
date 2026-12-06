@@ -572,4 +572,5 @@ let%expect_test "vnet integration requires a basic plan" =
                ~type_name:"Microsoft.Network/virtualNetworks/subnets"
                "vnet/apps");
         ]);
-  [%expect {| VNet integration requires a Basic or higher service plan, not F1 |}]
+  [%expect
+    {| VNet integration requires a Basic or higher service plan, not F1 |}]
