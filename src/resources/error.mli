@@ -27,6 +27,8 @@ module Server_farm : sig
         (** Elastic scale on a non-Premium SKU (named here). *)
     | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }
         (** A maximum elastic worker count below the capacity. *)
+    | Maximum_elastic_worker_count_too_high of int
+        (** More than 30 workers with automatic scaling. *)
     | Invalid_target_worker_count of int
 
   val to_string : t -> string

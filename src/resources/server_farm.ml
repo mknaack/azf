@@ -203,6 +203,9 @@ let check_scaling c =
       error (Per_site_scaling_unsupported sku)
   | { elastic_scale = Some true; sku = s; _ } when not (Sku.is_premium s) ->
       error (Elastic_scale_unsupported sku)
+  | { elastic_scale = Some true; maximum_elastic_worker_count = Some n; _ }
+    when n > 30 ->
+      error (Maximum_elastic_worker_count_too_high n)
   | { maximum_elastic_worker_count = Some n; capacity; _ } when n < capacity ->
       error (Invalid_maximum_elastic_worker_count { maximum = n; capacity })
   | { target_worker_count = Some n; _ } when n < 0 ->
