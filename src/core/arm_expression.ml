@@ -24,13 +24,13 @@ and of_name_variable (v : Name.variable) =
   { name = v.name; value = of_name v.value }
 
 let segments id =
-  Option.fold ~none:[]
-    ~some:(fun scope -> [ Resource_id scope ])
-    (Resource_id.scope id)
-  @ List.map of_name
-      (Option.to_list (Resource_id.full id)
-      @ Resource_id.group_arguments id
-      @ Resource_id.segments id)
+  List.map of_name
+    (Option.to_list (Resource_id.full id)
+    @ Resource_id.group_arguments id
+    @ Resource_id.segments id)
+  @ Option.fold ~none:[]
+      ~some:(fun scope -> [ Resource_id scope ])
+      (Resource_id.scope id)
 
 let resource_ids e =
   let add ids id =
