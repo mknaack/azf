@@ -143,12 +143,12 @@ let%expect_test "web app connected to app insights" =
   Deployment.build
     [
       Deployment.add_resources
-        [
-          Log_analytics.to_arm_resource logs;
-          App_insights.to_arm_resource ai;
-          Server_farm.to_arm_resource plan;
-          Web_app.to_arm_resource app;
-        ];
+        ([
+           Log_analytics.to_arm_resource logs;
+           App_insights.to_arm_resource ai;
+           Server_farm.to_arm_resource plan;
+         ]
+        @ Web_app.to_arm_resources app);
       Deployment.add_output
         (Output.string "instrumentationKey"
            (App_insights.instrumentation_key ai));

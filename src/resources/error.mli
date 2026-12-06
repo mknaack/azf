@@ -31,6 +31,10 @@ module Web_app : sig
         (** VNet integration on a Free or Shared plan (with this SKU). *)
     | Missing_root_virtual_application
         (** Virtual applications were added, but none maps ["/"]. *)
+    | Missing_auth_secret_setting of string
+        (** The Easy Auth client secret setting name isn't an app setting. *)
+    | Invalid_custom_domain of string
+    | Duplicate_custom_domain of string
 
   val to_string : t -> string
 end

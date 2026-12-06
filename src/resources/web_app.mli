@@ -74,6 +74,55 @@ end
 
 type cors = { allowed_origins : string list; support_credentials : bool }
 
+(** Easy Auth (v2), emitted as the [Microsoft.Web/sites/config] child named
+    [authsettingsV2]. *)
+module Auth : sig
+  type unauthenticated_action =
+    | Redirect_to_login_page
+    | Return_401
+    | Return_403
+    | Allow_anonymous
+
+  type azure_ad = {
+    client_id : Azf.Arm_expression.t;
+    client_secret_setting_name : string option;
+        (** The app setting holding the client secret. *)
+    tenant_id : Azf.Arm_expression.t;
+        (** Gives [openIdIssuer = "https://sts.windows.net/<tenant_id>/v2.0"]. *)
+    allowed_audiences : Azf.Arm_expression.t list;
+  }
+
+  type provider = Azure_ad of azure_ad
+
+  type t = {
+    provider : provider;
+    unauthenticated_action : unauthenticated_action;
+    token_store : bool;
+  }
+
+  val azure_ad :
+    ?client_secret_setting_name:string ->
+    ?tenant_id:Azf.Arm_expression.t ->
+    ?allowed_audiences:Azf.Arm_expression.t list ->
+    ?unauthenticated_action:unauthenticated_action ->
+    ?token_store:bool ->
+    Azf.Arm_expression.t ->
+    t
+  (** [azure_ad client_id]. [tenant_id] defaults to
+      {!Azf.Arm_expression.tenant_id}, [unauthenticated_action] to
+      [Redirect_to_login_page] and [token_store] to [true]. *)
+end
+
+module Custom_domain : sig
+  type ssl =
+    | No_ssl
+    | Sni of Azf.Arm_expression.t  (** SNI SSL with this certificate thumbprint. *)
+
+  type t = { host_name : string; ssl : ssl }
+end
+
+type publishing_credentials = { ftp : bool; scm : bool }
+
 type config = {
   name : Azf.Name.t option;
   service_plan : Server_farm.t option;
@@ -103,6 +152,10 @@ type config = {
   scm_ip_restrictions : Ip_restriction.t list;
   virtual_applications : Virtual_application.t list;
   key_vault_reference_identity : Azf.Resource_id.t option;
+  auth : Auth.t option;
+  auth_condition : Azf.Arm_expression.t option;
+  basic_publishing_credentials : publishing_credentials option;
+  custom_domains : Custom_domain.t list;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -241,6 +294,24 @@ val key_vault_reference_identity : Azf.Resource_id.t -> config -> config
     is used. *)
 
 val public_network_access : Network_access.t -> config -> config
+
+val auth : Auth.t -> config -> config
+(** Adds the [authsettingsV2] child. A [client_secret_setting_name] must be one
+    of the app settings, e.g. added with {!add_secret_setting}. *)
+
+val auth_condition : Azf.Arm_expression.t -> config -> config
+(** Deploys the [authsettingsV2] child only when this is true, e.g.
+    [Parameter enable_authentication]. Combined with {!val-condition} by
+    [and()]. *)
+
+val basic_publishing_credentials : ftp:bool -> scm:bool -> config -> config
+(** Adds the [ftp] and [scm] [basicPublishingCredentialsPolicies] children;
+    [false] turns off basic authentication for FTP or Kudu deployments. *)
+
+val add_custom_domain : ?ssl:Custom_domain.ssl -> string -> config -> config
+(** Adds a [hostNameBindings] child for this host name. [ssl] defaults to
+    [No_ssl]. Each binding depends on the previous one, because App Service
+    rejects concurrent binding updates on one site. *)
 (** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
 
 val resource_id : t -> Azf.Resource_id.t
@@ -248,4 +319,4 @@ val resource_id : t -> Azf.Resource_id.t
 val default_host_name : t -> Azf.Arm_expression.t
 (** [reference(resourceId('Microsoft.Web/sites', 'name')).defaultHostName] *)
 
-val to_arm_resource : t -> Azf.Arm_resource.t
+val to_arm_resources : t -> Azf.Arm_resource.t list

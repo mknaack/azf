@@ -8,7 +8,9 @@ let plan ?(os = Server_farm.Os.Windows) ?(sku = Server_farm.Sku.F1) () =
 
 let print_result = function
   | Ok app ->
-      print_endline (Arm_resource.to_string (Web_app.to_arm_resource app))
+      List.iter
+        (fun r -> print_endline (Arm_resource.to_string r))
+        (Web_app.to_arm_resources app)
   | Error e -> print_endline (Error.to_string e)
 
 let%expect_test "defaults depend on the service plan" =
@@ -122,7 +124,7 @@ let%expect_test "deployment infers dependsOn within the deployment" =
   in
   let app plan settings =
     Web_app.build (Web_app.name "myapp" :: Web_app.service_plan plan :: settings)
-    |> Result.get_ok |> Web_app.to_arm_resource
+    |> Result.get_ok |> Web_app.to_arm_resources |> List.hd
   in
   let deps resources =
     Deployment.(build [ add_resources resources ])
@@ -285,7 +287,7 @@ let%expect_test "secret settings and parameters become template parameters" =
         ])
     |> Result.get_ok
   in
-  Deployment.(build [ add_resource (Web_app.to_arm_resource app) ])
+  Deployment.(build [ add_resources (Web_app.to_arm_resources app) ])
   |> Deployment.to_string |> print_endline;
   [%expect
     {|
@@ -709,3 +711,143 @@ let%expect_test "virtual applications without root rejected" =
             };
         ]);
   [%expect {| Virtual applications must include the root path "/" |}]
+
+let%expect_test "child resources" =
+  let enable_auth = Parameter.bool "enableAuthentication" in
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ~sku:B1 ());
+          condition (Parameter (Parameter.bool "deployApp"));
+          add_secret_setting "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET";
+          auth
+            (Auth.azure_ad
+               ~client_secret_setting_name:
+                 "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
+               ~allowed_audiences:[ String "api://myapp" ]
+               ~unauthenticated_action:Return_401
+               (Parameter (Parameter.string "clientId")));
+          auth_condition (Parameter enable_auth);
+          basic_publishing_credentials ~ftp:false ~scm:false;
+          add_custom_domain "www.example.com";
+          add_custom_domain ~ssl:(Sni (String "ABC123")) "api.example.com";
+        ]);
+  [%expect
+    {|
+    {
+      "condition": "[parameters('deployApp')]",
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2022-09-01",
+      "name": "myapp",
+      "location": "[resourceGroup().location]",
+      "kind": "app",
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'myplan')]",
+        "httpsOnly": true,
+        "siteConfig": {
+          "alwaysOn": false,
+          "minTlsVersion": "1.2",
+          "appSettings": [
+            {
+              "name": "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET",
+              "value": "[parameters('MICROSOFT_PROVIDER_AUTHENTICATION_SECRET')]"
+            }
+          ]
+        }
+      }
+    }
+    {
+      "condition": "[and(parameters('deployApp'), parameters('enableAuthentication'))]",
+      "type": "Microsoft.Web/sites/config",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/authsettingsV2",
+      "properties": {
+        "platform": { "enabled": true },
+        "globalValidation": {
+          "requireAuthentication": true,
+          "unauthenticatedClientAction": "Return401"
+        },
+        "identityProviders": {
+          "azureActiveDirectory": {
+            "enabled": true,
+            "registration": {
+              "openIdIssuer": "[concat('https://sts.windows.net/', tenant().tenantId, '/v2.0')]",
+              "clientId": "[parameters('clientId')]",
+              "clientSecretSettingName": "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
+            },
+            "validation": { "allowedAudiences": [ "api://myapp" ] }
+          }
+        },
+        "login": { "tokenStore": { "enabled": true } },
+        "httpSettings": { "requireHttps": true }
+      }
+    }
+    {
+      "condition": "[parameters('deployApp')]",
+      "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/ftp",
+      "properties": { "allow": false }
+    }
+    {
+      "condition": "[parameters('deployApp')]",
+      "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/scm",
+      "properties": { "allow": false }
+    }
+    {
+      "condition": "[parameters('deployApp')]",
+      "type": "Microsoft.Web/sites/hostNameBindings",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/www.example.com",
+      "properties": { "hostNameType": "Verified", "sslState": "Disabled" }
+    }
+    {
+      "condition": "[parameters('deployApp')]",
+      "type": "Microsoft.Web/sites/hostNameBindings",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/api.example.com",
+      "dependsOn": [
+        "[resourceId('Microsoft.Web/sites/hostNameBindings', 'myapp', 'www.example.com')]"
+      ],
+      "properties": {
+        "hostNameType": "Verified",
+        "sslState": "SniEnabled",
+        "thumbprint": "ABC123"
+      }
+    }
+    |}]
+
+let%expect_test "auth secret setting must be an app setting" =
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ());
+          auth
+            (Auth.azure_ad ~client_secret_setting_name:"MISSING"
+               (String "client"));
+        ]);
+  [%expect
+    {| Auth client secret setting "MISSING" is not one of the app settings |}]
+
+let%expect_test "custom domains are validated" =
+  let try_domains domains =
+    print_result
+      Web_app.(
+        build
+          (name "myapp"
+          :: service_plan (plan ())
+          :: List.map (fun d -> add_custom_domain d) domains))
+  in
+  try_domains [ "localhost" ];
+  try_domains [ "www.example.com"; "WWW.example.com" ];
+  [%expect
+    {|
+    Invalid custom domain "localhost": must be a host name
+    Custom domain "WWW.example.com" is added more than once
+    |}]
