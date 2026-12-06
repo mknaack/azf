@@ -25,9 +25,11 @@ module Runtime : sig
     | Python of string
     | Java of string
     | Php of string
+    | Docker of { image : string; tag : string }
 
   val to_string : t -> string
-  (** The Linux [linuxFxVersion] form, e.g. ["DOTNETCORE|8.0"]. *)
+  (** The Linux [linuxFxVersion] form, e.g. ["DOTNETCORE|8.0"] or
+      ["DOCKER|myacr.azurecr.io/app:1.0"]. *)
 end
 
 type config = {
@@ -42,6 +44,12 @@ type config = {
   depends_on : Azf.Resource_id.t list;
   condition : Azf.Arm_expression.t option;
   identity : Azf.Identity.t option;
+  acr_use_managed_identity : bool option;
+  vnet_subnet : Azf.Resource_id.t option;
+  vnet_route_all : bool option;
+  vnet_image_pull : bool option;
+  vnet_content_share : bool option;
+  public_network_access : Network_access.t option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -79,7 +87,9 @@ val always_on : bool -> config -> config
 val runtime : Runtime.t -> config -> config
 (** Sets [linuxFxVersion] on Linux plans, or the matching [netFrameworkVersion]
     / [nodeVersion] / [phpVersion] / [javaVersion] on Windows. Python is only
-    available on Linux plans. *)
+    available on Linux plans. [Docker { image; tag }] sets
+    [linuxFxVersion = "DOCKER|image:tag"] and [kind = "app,linux,container"],
+    and also needs a Linux plan. *)
 
 val add_setting : string -> Azf.Arm_expression.t -> config -> config
 (** Adds an app setting; a later setting with the same name replaces an earlier
@@ -110,6 +120,38 @@ val condition : Azf.Arm_expression.t -> config -> config
 
 val identity : Azf.Identity.t -> config -> config
 (** The managed identity. *)
+
+val docker_registry :
+  ?username:Azf.Arm_expression.t ->
+  ?password:Azf.Arm_expression.t ->
+  string ->
+  config ->
+  config
+(** Sets [DOCKER_REGISTRY_SERVER_URL] (and [_USERNAME] / [_PASSWORD]) app
+    settings for a private registry, e.g. ["https://myacr.azurecr.io"]. Use a
+    secure parameter for the password, or {!acr_use_managed_identity} instead.
+*)
+
+val acr_use_managed_identity : bool -> config -> config
+(** [siteConfig.acrUseManagedIdentityCreds]: pull images from Azure Container
+    Registry with the app's managed identity. *)
+
+val vnet_integration : Azf.Resource_id.t -> config -> config
+(** [virtualNetworkSubnetId]: route outbound traffic through this subnet, e.g.
+    one from {!Azf.Resource_id.in_group}. *)
+
+val vnet_route_all : bool -> config -> config
+(** [siteConfig.vnetRouteAllEnabled]: send all outbound traffic, not just
+    private addresses, through the integrated VNet. *)
+
+val vnet_image_pull : bool -> config -> config
+(** [vnetImagePullEnabled]: pull container images through the VNet. *)
+
+val vnet_content_share : bool -> config -> config
+(** [vnetContentShareEnabled]: reach the content share through the VNet. *)
+
+val public_network_access : Network_access.t -> config -> config
+(** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
 
 val resource_id : t -> Azf.Resource_id.t
 

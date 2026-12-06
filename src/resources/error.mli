@@ -25,6 +25,8 @@ module Web_app : sig
     | Missing_service_plan
     | Python_requires_linux of string
         (** A Python runtime (with this version) on a Windows plan. *)
+    | Docker_requires_linux of string
+        (** A Docker runtime (with this image) on a Windows plan. *)
 
   val to_string : t -> string
 end
