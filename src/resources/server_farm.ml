@@ -70,10 +70,12 @@ module Sku = struct
     | B1 | B2 | B3 -> "Basic"
     | S1 | S2 | S3 -> "Standard"
     | P1v2 | P2v2 | P3v2 -> "PremiumV2"
-    | P0v3 | P1v3 | P2v3 | P3v3 | P1mv3 | P2mv3 | P3mv3 | P4mv3 | P5mv3 ->
-        "PremiumV3"
-    | P0v4 | P1v4 | P2v4 | P3v4 | P1mv4 | P2mv4 | P3mv4 | P4mv4 | P5mv4 ->
-        "PremiumV4"
+    | P0v3 -> "Premium0V3"
+    | P1v3 | P2v3 | P3v3 -> "PremiumV3"
+    | P1mv3 | P2mv3 | P3mv3 | P4mv3 | P5mv3 -> "PremiumMV3"
+    | P0v4 -> "Premium0V4"
+    | P1v4 | P2v4 | P3v4 -> "PremiumV4"
+    | P1mv4 | P2mv4 | P3mv4 | P4mv4 | P5mv4 -> "PremiumMV4"
 
   let family = function
     | F1 -> "F"

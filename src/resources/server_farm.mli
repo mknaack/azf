@@ -40,8 +40,9 @@ module Sku : sig
   val to_string : t -> string
 
   val tier : t -> string
-  (** e.g. ["Free"], ["Standard"], ["PremiumV3"]. The [m] sizes, e.g. [P1mv3],
-      are memory-optimized; Premium v4 is not in every region. *)
+  (** e.g. ["Free"], ["Standard"], ["PremiumV3"], ["Premium0V3"] for [P0v3],
+      ["PremiumMV3"] for [P1mv3]. The [m] sizes, e.g. [P1mv3], are
+      memory-optimized; Premium v4 is not in every region. *)
 
   val family : t -> string
   (** e.g. ["F"], ["S"], ["Pv3"], ["Pmv3"]. *)

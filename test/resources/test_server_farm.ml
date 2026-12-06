@@ -194,11 +194,11 @@ let%expect_test "premium skus" =
         (Server_farm.Sku.is_premium sku));
   [%expect
     {|
-    P0v3 PremiumV3 Pv3 true
-    P1mv3 PremiumV3 Pmv3 true
-    P5mv3 PremiumV3 Pmv3 true
-    P0v4 PremiumV4 Pv4 true
+    P0v3 Premium0V3 Pv3 true
+    P1mv3 PremiumMV3 Pmv3 true
+    P5mv3 PremiumMV3 Pmv3 true
+    P0v4 Premium0V4 Pv4 true
     P2v4 PremiumV4 Pv4 true
-    P1mv4 PremiumV4 Pmv4 true
-    P5mv4 PremiumV4 Pmv4 true
+    P1mv4 PremiumMV4 Pmv4 true
+    P5mv4 PremiumMV4 Pmv4 true
     |}]
