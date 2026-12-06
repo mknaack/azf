@@ -89,6 +89,14 @@ let check_runtime plan = function
       Error (Error.Web_app (Docker_requires_linux (image ^ ":" ^ tag)))
   | _ -> Ok ()
 
+let check_vnet_integration plan c =
+  match (c.vnet_subnet, Server_farm.plan_sku plan) with
+  | Some _, ((F1 | D1) as sku) ->
+      Error
+        (Error.Web_app
+           (Vnet_integration_requires_basic (Server_farm.Sku.to_string sku)))
+  | _ -> Ok ()
+
 let name name c = { c with name = Some (Name.Literal name) }
 let name_of name c = { c with name = Some name }
 let service_plan plan c = { c with service_plan = Some plan }
@@ -280,6 +288,7 @@ let build transformers =
       config.service_plan
   in
   let* () = check_runtime plan config.runtime in
+  let* () = check_vnet_integration plan config in
   let state = { app_name; plan; config } in
   Ok (Resource.make state (emit state))
 

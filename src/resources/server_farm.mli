@@ -92,4 +92,5 @@ val condition : Azf.Arm_expression.t -> config -> config
 
 val resource_id : t -> Azf.Resource_id.t
 val is_linux : t -> bool
+val plan_sku : t -> Sku.t
 val to_arm_resource : t -> Azf.Arm_resource.t

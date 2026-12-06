@@ -1,8 +1,9 @@
 open Azf
 open Azf_resources
 
-let plan ?(os = Server_farm.Os.Windows) () =
-  Server_farm.build [ Server_farm.name "myplan"; Server_farm.os os ]
+let plan ?(os = Server_farm.Os.Windows) ?(sku = Server_farm.Sku.F1) () =
+  Server_farm.build
+    [ Server_farm.name "myplan"; Server_farm.os os; Server_farm.sku sku ]
   |> Result.get_ok
 
 let print_result = function
@@ -461,7 +462,7 @@ let%expect_test "container app with vnet integration" =
       build
         [
           name "myapp";
-          service_plan (plan ~os:Linux ());
+          service_plan (plan ~os:Linux ~sku:P1v3 ());
           runtime (Docker { image = "myacr.azurecr.io/api"; tag = "1.2.3" });
           docker_registry "https://myacr.azurecr.io";
           acr_use_managed_identity true;
@@ -558,3 +559,17 @@ let%expect_test "docker requires a linux plan" =
           runtime (Docker { image = "nginx"; tag = "latest" });
         ]);
   [%expect {| Docker image nginx:latest requires a Linux service plan |}]
+
+let%expect_test "vnet integration requires a basic plan" =
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ());
+          vnet_integration
+            (Resource_id.make
+               ~type_name:"Microsoft.Network/virtualNetworks/subnets"
+               "vnet/apps");
+        ]);
+  [%expect {| VNet integration requires a Basic or higher service plan, not F1 |}]

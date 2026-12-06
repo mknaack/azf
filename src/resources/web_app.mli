@@ -138,7 +138,7 @@ val acr_use_managed_identity : bool -> config -> config
 
 val vnet_integration : Azf.Resource_id.t -> config -> config
 (** [virtualNetworkSubnetId]: route outbound traffic through this subnet, e.g.
-    one from {!Azf.Resource_id.in_group}. *)
+    one from {!Azf.Resource_id.in_group}. Needs a Basic or higher plan. *)
 
 val vnet_route_all : bool -> config -> config
 (** [siteConfig.vnetRouteAllEnabled]: send all outbound traffic, not just
