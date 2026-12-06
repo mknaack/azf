@@ -33,6 +33,9 @@ module Web_app = struct
     | Docker_requires_linux of string
     | Vnet_integration_requires_basic of string
     | Missing_root_virtual_application
+    | Missing_auth_secret_setting of string
+    | Invalid_custom_domain of string
+    | Duplicate_custom_domain of string
 
   let to_string = function
     | Missing_name -> "Web app name is required"
@@ -51,6 +54,13 @@ module Web_app = struct
           "VNet integration requires a Basic or higher service plan, not %s" sku
     | Missing_root_virtual_application ->
         "Virtual applications must include the root path \"/\""
+    | Missing_auth_secret_setting name ->
+        Printf.sprintf
+          "Auth client secret setting %S is not one of the app settings" name
+    | Invalid_custom_domain host ->
+        Printf.sprintf "Invalid custom domain %S: must be a host name" host
+    | Duplicate_custom_domain host ->
+        Printf.sprintf "Custom domain %S is added more than once" host
 end
 
 module Arm = struct

@@ -326,22 +326,8 @@ type container_properties = {
 }
 [@@deriving yojson_of]
 
-let child ~condition ~id ~parent properties : Arm_resource.t =
-  {
-    id;
-    condition;
-    identity = None;
-    api_version;
-    location = None;
-    tags = [];
-    sku = None;
-    kind = None;
-    depends_on = [];
-    references = [ parent ];
-    parameters = [];
-    variables = [];
-    properties;
-  }
+let child ~condition ~id ~parent properties =
+  Child.make ?condition ~api_version ~parent id properties
 
 let container_resource ~condition ~database_id (container : Container.t) =
   let c = container.config in

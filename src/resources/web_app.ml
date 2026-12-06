@@ -64,6 +64,53 @@ end
 
 type cors = { allowed_origins : string list; support_credentials : bool }
 
+module Auth = struct
+  type unauthenticated_action =
+    | Redirect_to_login_page
+    | Return_401
+    | Return_403
+    | Allow_anonymous
+
+  type azure_ad = {
+    client_id : Arm_expression.t;
+    client_secret_setting_name : string option;
+    tenant_id : Arm_expression.t;
+    allowed_audiences : Arm_expression.t list;
+  }
+
+  type provider = Azure_ad of azure_ad
+
+  type t = {
+    provider : provider;
+    unauthenticated_action : unauthenticated_action;
+    token_store : bool;
+  }
+
+  let azure_ad ?client_secret_setting_name
+      ?(tenant_id = Arm_expression.tenant_id) ?(allowed_audiences = [])
+      ?(unauthenticated_action = Redirect_to_login_page) ?(token_store = true)
+      client_id =
+    {
+      provider =
+        Azure_ad
+          {
+            client_id;
+            client_secret_setting_name;
+            tenant_id;
+            allowed_audiences;
+          };
+      unauthenticated_action;
+      token_store;
+    }
+end
+
+module Custom_domain = struct
+  type ssl = No_ssl | Sni of Arm_expression.t
+  type t = { host_name : string; ssl : ssl }
+end
+
+type publishing_credentials = { ftp : bool; scm : bool }
+
 type config = {
   name : Name.t option;
   service_plan : Server_farm.t option;
@@ -93,6 +140,10 @@ type config = {
   scm_ip_restrictions : Ip_restriction.t list;
   virtual_applications : Virtual_application.t list;
   key_vault_reference_identity : Resource_id.t option;
+  auth : Auth.t option;
+  auth_condition : Arm_expression.t option;
+  basic_publishing_credentials : publishing_credentials option;
+  custom_domains : Custom_domain.t list;
 }
 
 type state = { app_name : Name.t; plan : Server_farm.t; config : config }
@@ -131,6 +182,10 @@ let default =
     scm_ip_restrictions = [];
     virtual_applications = [];
     key_vault_reference_identity = None;
+    auth = None;
+    auth_condition = None;
+    basic_publishing_credentials = None;
+    custom_domains = [];
   }
 
 let is_name_char = function
@@ -170,6 +225,26 @@ let check_virtual_applications c =
   | [] -> Ok ()
   | apps when List.exists is_root apps -> Ok ()
   | _ -> Error (Error.Web_app Missing_root_virtual_application)
+
+let check_auth c =
+  match c.auth with
+  | Some { provider = Azure_ad { client_secret_setting_name = Some s; _ }; _ }
+    when not (List.mem_assoc s c.app_settings) ->
+      Error (Error.Web_app (Missing_auth_secret_setting s))
+  | _ -> Ok ()
+
+let check_custom_domains c =
+  let rec go seen = function
+    | [] -> Ok ()
+    | ({ host_name; _ } : Custom_domain.t) :: rest ->
+        let key = String.lowercase_ascii host_name in
+        if host_name = "" || not (String.contains host_name '.') then
+          Error (Error.Web_app (Invalid_custom_domain host_name))
+        else if List.mem key seen then
+          Error (Error.Web_app (Duplicate_custom_domain host_name))
+        else go (key :: seen) rest
+  in
+  go [] c.custom_domains
 
 let name name c = { c with name = Some (Name.Literal name) }
 let name_of name c = { c with name = Some name }
@@ -242,6 +317,15 @@ let add_virtual_application v c =
 
 let key_vault_reference_identity id c =
   { c with key_vault_reference_identity = Some id }
+
+let auth a c = { c with auth = Some a }
+let auth_condition e c = { c with auth_condition = Some e }
+
+let basic_publishing_credentials ~ftp ~scm c =
+  { c with basic_publishing_credentials = Some { ftp; scm } }
+
+let add_custom_domain ?(ssl = Custom_domain.No_ssl) host_name c =
+  { c with custom_domains = c.custom_domains @ [ { host_name; ssl } ] }
 
 let resource_id t = Resource_id.of_name ~type_name (Resource.state t).app_name
 
@@ -461,7 +545,169 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
         };
   }
 
-let emit state ~location = [ arm_resource state ~location ]
+type auth_registration = {
+  open_id_issuer : Arm_expression.t; [@key "openIdIssuer"]
+  client_id : Arm_expression.t; [@key "clientId"]
+  client_secret_setting_name : string option;
+      [@key "clientSecretSettingName"] [@yojson.option]
+}
+[@@deriving yojson_of]
+
+type auth_validation = {
+  allowed_audiences : Arm_expression.t list;
+      [@key "allowedAudiences"] [@yojson_drop_if List.is_empty]
+}
+[@@deriving yojson_of]
+
+type azure_active_directory = {
+  enabled : bool;
+  registration : auth_registration;
+  validation : auth_validation;
+}
+[@@deriving yojson_of]
+
+type identity_providers = {
+  azure_active_directory : azure_active_directory; [@key "azureActiveDirectory"]
+}
+[@@deriving yojson_of]
+
+type global_validation = {
+  require_authentication : bool; [@key "requireAuthentication"]
+  unauthenticated_client_action : string; [@key "unauthenticatedClientAction"]
+  redirect_to_provider : string option;
+      [@key "redirectToProvider"] [@yojson.option]
+}
+[@@deriving yojson_of]
+
+type enabled = { enabled : bool } [@@deriving yojson_of]
+
+type login = { token_store : enabled [@key "tokenStore"] }
+[@@deriving yojson_of]
+
+type http_settings = { require_https : bool [@key "requireHttps"] }
+[@@deriving yojson_of]
+
+type auth_properties = {
+  platform : enabled;
+  global_validation : global_validation; [@key "globalValidation"]
+  identity_providers : identity_providers; [@key "identityProviders"]
+  login : login;
+  http_settings : http_settings; [@key "httpSettings"]
+}
+[@@deriving yojson_of]
+
+let auth_properties ~https_only (a : Auth.t) =
+  let (Azure_ad ad) = a.provider in
+  let open_id_issuer =
+    Arm_expression.Concat
+      [ String "https://sts.windows.net/"; ad.tenant_id; String "/v2.0" ]
+  in
+  let props =
+    {
+      platform = { enabled = true };
+      global_validation =
+        {
+          require_authentication = a.unauthenticated_action <> Allow_anonymous;
+          unauthenticated_client_action =
+            (match a.unauthenticated_action with
+            | Redirect_to_login_page -> "RedirectToLoginPage"
+            | Return_401 -> "Return401"
+            | Return_403 -> "Return403"
+            | Allow_anonymous -> "AllowAnonymous");
+          redirect_to_provider =
+            (match a.unauthenticated_action with
+            | Redirect_to_login_page -> Some "azureactivedirectory"
+            | Return_401 | Return_403 | Allow_anonymous -> None);
+        };
+      identity_providers =
+        {
+          azure_active_directory =
+            {
+              enabled = true;
+              registration =
+                {
+                  open_id_issuer;
+                  client_id = ad.client_id;
+                  client_secret_setting_name = ad.client_secret_setting_name;
+                };
+              validation = { allowed_audiences = ad.allowed_audiences };
+            };
+        };
+      login = { token_store = { enabled = a.token_store } };
+      http_settings = { require_https = https_only };
+    }
+  in
+  ( yojson_of_auth_properties props,
+    open_id_issuer :: ad.client_id :: ad.allowed_audiences )
+
+type publishing_policy = { allow : bool } [@@deriving yojson_of]
+
+type host_name_binding = {
+  host_name_type : string; [@key "hostNameType"]
+  ssl_state : string; [@key "sslState"]
+  thumbprint : Arm_expression.t option; [@yojson.option]
+}
+[@@deriving yojson_of]
+
+let and_condition a b =
+  match (a, b) with
+  | Some a, Some b -> Some (Arm_expression.Call ("and", [ a; b ]))
+  | Some e, None | None, Some e -> Some e
+  | None, None -> None
+
+let child_resources { app_name; config = c; _ } =
+  let site = Resource_id.of_name ~type_name app_name in
+  let child ?condition ?depends_on ?expressions sub_type name properties =
+    Child.make
+      ?condition:(and_condition c.condition condition)
+      ?depends_on ?expressions ~api_version ~parent:site
+      (Resource_id.child site
+         ~type_name:(type_name ^ "/" ^ sub_type)
+         (Literal name))
+      properties
+  in
+  let auth =
+    Option.map
+      (fun a ->
+        let properties, expressions =
+          auth_properties ~https_only:c.https_only a
+        in
+        child ?condition:c.auth_condition ~expressions "config" "authsettingsV2"
+          properties)
+      c.auth
+  in
+  let publishing =
+    match c.basic_publishing_credentials with
+    | None -> []
+    | Some { ftp; scm } ->
+        List.map
+          (fun (name, allow) ->
+            child "basicPublishingCredentialsPolicies" name
+              (yojson_of_publishing_policy { allow }))
+          [ ("ftp", ftp); ("scm", scm) ]
+  in
+  let bindings, _ =
+    List.fold_left
+      (fun (acc, previous) ({ host_name; ssl } : Custom_domain.t) ->
+        let ssl_state, thumbprint =
+          match ssl with
+          | No_ssl -> ("Disabled", None)
+          | Sni thumbprint -> ("SniEnabled", Some thumbprint)
+        in
+        (* App Service rejects concurrent binding updates on one site. *)
+        let binding =
+          child ~depends_on:(Option.to_list previous)
+            ~expressions:(Option.to_list thumbprint)
+            "hostNameBindings" host_name
+            (yojson_of_host_name_binding
+               { host_name_type = "Verified"; ssl_state; thumbprint })
+        in
+        (binding :: acc, Some binding.id))
+      ([], None) c.custom_domains
+  in
+  Option.to_list auth @ publishing @ List.rev bindings
+
+let emit state ~location = arm_resource state ~location :: child_resources state
 
 let build transformers =
   let config = List.fold_left (fun c f -> f c) default transformers in
@@ -474,9 +720,10 @@ let build transformers =
   let* () = check_runtime plan config.runtime in
   let* () = check_vnet_integration plan config in
   let* () = check_virtual_applications config in
+  let* () = check_auth config in
+  let* () = check_custom_domains config in
   let state = { app_name; plan; config } in
   Ok (Resource.make state (emit state))
 
-let to_arm_resource t =
-  arm_resource (Resource.state t)
-    ~location:Arm_expression.resource_group_location
+let to_arm_resources t =
+  emit (Resource.state t) ~location:Arm_expression.resource_group_location
