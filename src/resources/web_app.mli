@@ -129,7 +129,7 @@ val docker_registry :
   config
 (** Sets [DOCKER_REGISTRY_SERVER_URL] (and [_USERNAME] / [_PASSWORD]) app
     settings for a private registry, e.g. ["https://myacr.azurecr.io"]. Use a
-    secure parameter for the password, or {!acr_use_managed_identity} instead.
+    secure parameter for the password, or {!val-acr_use_managed_identity} instead.
 *)
 
 val acr_use_managed_identity : bool -> config -> config
