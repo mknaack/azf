@@ -71,6 +71,94 @@ module Consistency = struct
         }
 end
 
+module Tls_version = struct
+  type t = Tls_1_0 | Tls_1_1 | Tls_1_2
+
+  let to_string = function
+    | Tls_1_0 -> "Tls"
+    | Tls_1_1 -> "Tls11"
+    | Tls_1_2 -> "Tls12"
+end
+
+module Backup_policy = struct
+  type storage_redundancy = Geo | Local | Zone
+  type continuous_tier = Tier_7_days | Tier_30_days
+
+  type t =
+    | Periodic of {
+        interval_minutes : int;
+        retention_hours : int;
+        storage_redundancy : storage_redundancy;
+      }
+    | Continuous of continuous_tier
+
+  let validate = function
+    | Periodic { interval_minutes = i; _ } when i < 60 || i > 1440 ->
+        error (Invalid_backup_interval i)
+    | Periodic { retention_hours = r; _ } when r < 8 || r > 720 ->
+        error (Invalid_backup_retention r)
+    | Periodic { interval_minutes; retention_hours; _ }
+      when retention_hours * 60 < 2 * interval_minutes ->
+        error (Backup_retention_too_short { interval_minutes; retention_hours })
+    | _ -> Ok ()
+
+  type periodic_properties = {
+    backup_interval_in_minutes : int; [@key "backupIntervalInMinutes"]
+    backup_retention_interval_in_hours : int;
+        [@key "backupRetentionIntervalInHours"]
+    backup_storage_redundancy : string; [@key "backupStorageRedundancy"]
+  }
+  [@@deriving yojson_of]
+
+  type continuous_properties = { tier : string } [@@deriving yojson_of]
+
+  type json = {
+    type_ : string; [@key "type"]
+    periodic_mode_properties : periodic_properties option;
+        [@key "periodicModeProperties"] [@yojson.option]
+    continuous_mode_properties : continuous_properties option;
+        [@key "continuousModeProperties"] [@yojson.option]
+  }
+  [@@deriving yojson_of]
+
+  let json = function
+    | Periodic { interval_minutes; retention_hours; storage_redundancy } ->
+        {
+          type_ = "Periodic";
+          periodic_mode_properties =
+            Some
+              {
+                backup_interval_in_minutes = interval_minutes;
+                backup_retention_interval_in_hours = retention_hours;
+                backup_storage_redundancy =
+                  (match storage_redundancy with
+                  | Geo -> "Geo"
+                  | Local -> "Local"
+                  | Zone -> "Zone");
+              };
+          continuous_mode_properties = None;
+        }
+    | Continuous tier ->
+        {
+          type_ = "Continuous";
+          periodic_mode_properties = None;
+          continuous_mode_properties =
+            Some
+              {
+                tier =
+                  (match tier with
+                  | Tier_7_days -> "Continuous7Days"
+                  | Tier_30_days -> "Continuous30Days");
+              };
+        }
+end
+
+module Network_acl_bypass = struct
+  type t = None_ | Azure_services
+
+  let to_string = function None_ -> "None" | Azure_services -> "AzureServices"
+end
+
 module Capacity_mode = struct
   type t = Provisioned | Serverless
 end
@@ -199,6 +287,16 @@ type config = {
   depends_on : Resource_id.t list;
   condition : Arm_expression.t option;
   identity : Identity.t option;
+  public_network_access : Network_access.t option;
+  disable_local_auth : bool option;
+  disable_key_based_metadata_write_access : bool option;
+  min_tls_version : Tls_version.t option;
+  backup_policy : Backup_policy.t option;
+  ip_rules : string list;
+  virtual_network_rules : Resource_id.t list;
+  network_acl_bypass : (Network_acl_bypass.t * Resource_id.t list) option;
+  cors : string list;
+  analytical_storage : bool option;
 }
 
 type state = { account_name : Name.t; config : config }
@@ -221,6 +319,16 @@ let default =
     depends_on = [];
     condition = None;
     identity = None;
+    public_network_access = None;
+    disable_local_auth = None;
+    disable_key_based_metadata_write_access = None;
+    min_tls_version = None;
+    backup_policy = None;
+    ip_rules = [];
+    virtual_network_rules = [];
+    network_acl_bypass = None;
+    cors = [];
+    analytical_storage = None;
   }
 
 let is_name_char = function 'a' .. 'z' | '0' .. '9' | '-' -> true | _ -> false
@@ -267,6 +375,24 @@ let add_tag key value = add_tags [ (key, value) ]
 let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
 let condition e c = { c with condition = Some e }
 let identity i c = { c with identity = Some i }
+let public_network_access a c = { c with public_network_access = Some a }
+let disable_local_auth b c = { c with disable_local_auth = Some b }
+
+let disable_key_based_metadata_write_access b c =
+  { c with disable_key_based_metadata_write_access = Some b }
+
+let min_tls_version v c = { c with min_tls_version = Some v }
+let backup_policy p c = { c with backup_policy = Some p }
+let add_ip_rule ip c = { c with ip_rules = c.ip_rules @ [ ip ] }
+
+let add_virtual_network_rule subnet c =
+  { c with virtual_network_rules = c.virtual_network_rules @ [ subnet ] }
+
+let network_acl_bypass ?(resource_ids = []) bypass c =
+  { c with network_acl_bypass = Some (bypass, resource_ids) }
+
+let cors origins c = { c with cors = c.cors @ origins }
+let analytical_storage b c = { c with analytical_storage = Some b }
 let state_resource_id state = Resource_id.of_name ~type_name state.account_name
 let resource_id t = state_resource_id (Resource.state t)
 
@@ -293,12 +419,45 @@ type location = {
 
 type capability = { name : string } [@@deriving yojson_of]
 
+type ip_rule = { ip_address_or_range : string [@key "ipAddressOrRange"] }
+[@@deriving yojson_of]
+
+type virtual_network_rule = {
+  id : Arm_expression.t;
+  ignore_missing_vnet_service_endpoint : bool;
+      [@key "ignoreMissingVNetServiceEndpoint"]
+}
+[@@deriving yojson_of]
+
+type cors_rule = { allowed_origins : string [@key "allowedOrigins"] }
+[@@deriving yojson_of]
+
 type properties = {
   database_account_offer_type : string; [@key "databaseAccountOfferType"]
   consistency_policy : Consistency.policy; [@key "consistencyPolicy"]
   locations : location list;
   capabilities : capability list; [@yojson_drop_if List.is_empty]
   enable_free_tier : bool; [@key "enableFreeTier"]
+  public_network_access : string option;
+      [@key "publicNetworkAccess"] [@yojson.option]
+  disable_local_auth : bool option; [@key "disableLocalAuth"] [@yojson.option]
+  disable_key_based_metadata_write_access : bool option;
+      [@key "disableKeyBasedMetadataWriteAccess"] [@yojson.option]
+  minimal_tls_version : string option;
+      [@key "minimalTlsVersion"] [@yojson.option]
+  backup_policy : Backup_policy.json option;
+      [@key "backupPolicy"] [@yojson.option]
+  ip_rules : ip_rule list; [@key "ipRules"] [@yojson_drop_if List.is_empty]
+  is_virtual_network_filter_enabled : bool option;
+      [@key "isVirtualNetworkFilterEnabled"] [@yojson.option]
+  virtual_network_rules : virtual_network_rule list;
+      [@key "virtualNetworkRules"] [@yojson_drop_if List.is_empty]
+  network_acl_bypass : string option; [@key "networkAclBypass"] [@yojson.option]
+  network_acl_bypass_resource_ids : Arm_expression.t list;
+      [@key "networkAclBypassResourceIds"] [@yojson_drop_if List.is_empty]
+  cors : cors_rule list; [@yojson_drop_if List.is_empty]
+  enable_analytical_storage : bool option;
+      [@key "enableAnalyticalStorage"] [@yojson.option]
 }
 [@@deriving yojson_of]
 
@@ -377,6 +536,15 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
   let location =
     Option.fold ~none:location ~some:Location.to_expression c.location
   in
+  let ids = List.map (fun id -> Arm_expression.Resource_id id) in
+  let subnets = ids c.virtual_network_rules in
+  let bypass, bypass_ids =
+    match c.network_acl_bypass with
+    | None -> (None, [])
+    | Some (bypass, resource_ids) ->
+        (Some (Network_acl_bypass.to_string bypass), ids resource_ids)
+  in
+  let expressions = (location :: subnets) @ bypass_ids in
   {
     id = Resource_id.of_name ~type_name account_name;
     condition = c.condition;
@@ -387,9 +555,9 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
     sku = None;
     kind = Some "GlobalDocumentDB";
     depends_on = c.depends_on;
-    references = Arm_expression.resource_ids location;
-    parameters = Arm_expression.parameters location;
-    variables = Arm_expression.variables location;
+    references = List.concat_map Arm_expression.resource_ids expressions;
+    parameters = List.concat_map Arm_expression.parameters expressions;
+    variables = List.concat_map Arm_expression.variables expressions;
     properties =
       yojson_of_properties
         {
@@ -408,6 +576,31 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
             | Serverless -> [ { name = "EnableServerless" } ]
             | Provisioned -> []);
           enable_free_tier = c.free_tier;
+          public_network_access =
+            Option.map Network_access.to_string c.public_network_access;
+          disable_local_auth = c.disable_local_auth;
+          disable_key_based_metadata_write_access =
+            c.disable_key_based_metadata_write_access;
+          minimal_tls_version =
+            Option.map Tls_version.to_string c.min_tls_version;
+          backup_policy = Option.map Backup_policy.json c.backup_policy;
+          ip_rules =
+            List.map
+              (fun ip_address_or_range -> { ip_address_or_range })
+              c.ip_rules;
+          is_virtual_network_filter_enabled =
+            (if subnets = [] then None else Some true);
+          virtual_network_rules =
+            List.map
+              (fun id -> { id; ignore_missing_vnet_service_endpoint = false })
+              subnets;
+          network_acl_bypass = bypass;
+          network_acl_bypass_resource_ids = bypass_ids;
+          cors =
+            (match c.cors with
+            | [] -> []
+            | origins -> [ { allowed_origins = String.concat "," origins } ]);
+          enable_analytical_storage = c.analytical_storage;
         };
   }
 
@@ -431,6 +624,9 @@ let build transformers =
       (List.map (fun (db : Database.t) -> db.database_name) config.databases)
   in
   let* () = check_serverless config in
+  let* () =
+    Option.fold ~none:(Ok ()) ~some:Backup_policy.validate config.backup_policy
+  in
   let state = { account_name; config } in
   Ok (Resource.make state (emit state))
 

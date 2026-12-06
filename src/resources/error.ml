@@ -148,6 +148,12 @@ module Cosmos_db = struct
     | Missing_partition_key of string
     | Invalid_partition_key of string list
     | Invalid_default_ttl of int
+    | Invalid_backup_interval of int
+    | Invalid_backup_retention of int
+    | Backup_retention_too_short of {
+        interval_minutes : int;
+        retention_hours : int;
+      }
 
   let invalid_id kind id =
     Printf.sprintf
@@ -202,6 +208,18 @@ module Cosmos_db = struct
           "Invalid Cosmos DB default TTL %d: must be -1 (no default) or at \
            least 1 second"
           ttl
+    | Invalid_backup_interval minutes ->
+        Printf.sprintf
+          "Invalid Cosmos DB backup interval %d minutes: must be 60-1440"
+          minutes
+    | Invalid_backup_retention hours ->
+        Printf.sprintf
+          "Invalid Cosmos DB backup retention %d hours: must be 8-720" hours
+    | Backup_retention_too_short { interval_minutes; retention_hours } ->
+        Printf.sprintf
+          "Cosmos DB backup retention (%d hours) must be at least twice the \
+           backup interval (%d minutes)"
+          retention_hours interval_minutes
 end
 
 module Private_endpoint = struct

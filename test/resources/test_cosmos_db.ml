@@ -496,3 +496,131 @@ let%expect_test "condition applies to databases and containers" =
     Microsoft.DocumentDB/databaseAccounts/sqlDatabases [parameters('deployCosmos')] -
     Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers [parameters('deployCosmos')] -
     |}]
+
+let%expect_test "hardening" =
+  let subnet =
+    Resource_id.in_group ~resource_group:(Literal "hub")
+      ~type_name:"Microsoft.Network/virtualNetworks/subnets"
+      (Literal "hub-vnet/data")
+  in
+  print_result
+    Cosmos_db.(
+      build
+        [
+          name "mycosmos";
+          public_network_access Disabled;
+          disable_local_auth true;
+          disable_key_based_metadata_write_access true;
+          min_tls_version Tls_1_2;
+          backup_policy
+            (Periodic
+               {
+                 interval_minutes = 240;
+                 retention_hours = 8;
+                 storage_redundancy = Local;
+               });
+          add_ip_rule "203.0.113.0/24";
+          add_virtual_network_rule subnet;
+          network_acl_bypass Azure_services;
+          cors [ "https://portal.azure.com"; "https://example.com" ];
+          analytical_storage false;
+        ]);
+  [%expect {|
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "apiVersion": "2025-04-15",
+      "name": "mycosmos",
+      "location": "[resourceGroup().location]",
+      "kind": "GlobalDocumentDB",
+      "properties": {
+        "databaseAccountOfferType": "Standard",
+        "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+        "locations": [
+          {
+            "locationName": "[resourceGroup().location]",
+            "failoverPriority": 0,
+            "isZoneRedundant": false
+          }
+        ],
+        "enableFreeTier": false,
+        "publicNetworkAccess": "Disabled",
+        "disableLocalAuth": true,
+        "disableKeyBasedMetadataWriteAccess": true,
+        "minimalTlsVersion": "Tls12",
+        "backupPolicy": {
+          "type": "Periodic",
+          "periodicModeProperties": {
+            "backupIntervalInMinutes": 240,
+            "backupRetentionIntervalInHours": 8,
+            "backupStorageRedundancy": "Local"
+          }
+        },
+        "ipRules": [ { "ipAddressOrRange": "203.0.113.0/24" } ],
+        "isVirtualNetworkFilterEnabled": true,
+        "virtualNetworkRules": [
+          {
+            "id": "[resourceId('hub', 'Microsoft.Network/virtualNetworks/subnets', 'hub-vnet', 'data')]",
+            "ignoreMissingVNetServiceEndpoint": false
+          }
+        ],
+        "networkAclBypass": "AzureServices",
+        "cors": [
+          { "allowedOrigins": "https://portal.azure.com,https://example.com" }
+        ],
+        "enableAnalyticalStorage": false
+      }
+    }
+    |}]
+
+let%expect_test "continuous backup" =
+  print_result
+    Cosmos_db.(
+      build [ name "mycosmos"; backup_policy (Continuous Tier_7_days) ]);
+  [%expect {|
+    {
+      "type": "Microsoft.DocumentDB/databaseAccounts",
+      "apiVersion": "2025-04-15",
+      "name": "mycosmos",
+      "location": "[resourceGroup().location]",
+      "kind": "GlobalDocumentDB",
+      "properties": {
+        "databaseAccountOfferType": "Standard",
+        "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+        "locations": [
+          {
+            "locationName": "[resourceGroup().location]",
+            "failoverPriority": 0,
+            "isZoneRedundant": false
+          }
+        ],
+        "enableFreeTier": false,
+        "backupPolicy": {
+          "type": "Continuous",
+          "continuousModeProperties": { "tier": "Continuous7Days" }
+        }
+      }
+    }
+    |}]
+
+let%expect_test "backup policy errors" =
+  let try_backup interval_minutes retention_hours =
+    print_error
+      Cosmos_db.(
+        build
+          [
+            name "mycosmos";
+            backup_policy
+              (Periodic
+                 { interval_minutes; retention_hours; storage_redundancy = Geo });
+          ])
+  in
+  try_backup 30 8;
+  try_backup 240 4;
+  try_backup 1440 24;
+  try_backup 1440 48;
+  [%expect {|
+    Invalid Cosmos DB backup interval 30 minutes: must be 60-1440
+    Invalid Cosmos DB backup retention 4 hours: must be 8-720
+    Cosmos DB backup retention (24 hours) must be at least twice the backup interval (1440 minutes)
+    ok
+    |}]
