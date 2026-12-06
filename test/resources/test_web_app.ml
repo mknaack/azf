@@ -693,3 +693,19 @@ let%expect_test "site config" =
       }
     }
     |}]
+
+let%expect_test "virtual applications without root rejected" =
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ());
+          add_virtual_application
+            {
+              virtual_path = "/api";
+              physical_path = "site\\api";
+              preload = false;
+            };
+        ]);
+  [%expect {| Virtual applications must include the root path "/" |}]

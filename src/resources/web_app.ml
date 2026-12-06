@@ -164,6 +164,13 @@ let check_vnet_integration plan c =
            (Vnet_integration_requires_basic (Server_farm.Sku.to_string sku)))
   | _ -> Ok ()
 
+let check_virtual_applications c =
+  let is_root (v : Virtual_application.t) = v.virtual_path = "/" in
+  match c.virtual_applications with
+  | [] -> Ok ()
+  | apps when List.exists is_root apps -> Ok ()
+  | _ -> Error (Error.Web_app Missing_root_virtual_application)
+
 let name name c = { c with name = Some (Name.Literal name) }
 let name_of name c = { c with name = Some name }
 let service_plan plan c = { c with service_plan = Some plan }
@@ -466,6 +473,7 @@ let build transformers =
   in
   let* () = check_runtime plan config.runtime in
   let* () = check_vnet_integration plan config in
+  let* () = check_virtual_applications config in
   let state = { app_name; plan; config } in
   Ok (Resource.make state (emit state))
 

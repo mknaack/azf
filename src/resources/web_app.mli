@@ -232,7 +232,8 @@ val add_scm_ip_restriction : Ip_restriction.t -> config -> config
     site. *)
 
 val add_virtual_application : Virtual_application.t -> config -> config
-(** Adds to [siteConfig.virtualApplications]. *)
+(** Adds to [siteConfig.virtualApplications]. The list replaces the default one,
+    so it must include a [virtual_path = "/"] entry. *)
 
 val key_vault_reference_identity : Azf.Resource_id.t -> config -> config
 (** [keyVaultReferenceIdentity]: the user-assigned identity used to resolve Key

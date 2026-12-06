@@ -32,6 +32,7 @@ module Web_app = struct
     | Python_requires_linux of string
     | Docker_requires_linux of string
     | Vnet_integration_requires_basic of string
+    | Missing_root_virtual_application
 
   let to_string = function
     | Missing_name -> "Web app name is required"
@@ -48,6 +49,8 @@ module Web_app = struct
     | Vnet_integration_requires_basic sku ->
         Printf.sprintf
           "VNet integration requires a Basic or higher service plan, not %s" sku
+    | Missing_root_virtual_application ->
+        "Virtual applications must include the root path \"/\""
 end
 
 module Arm = struct

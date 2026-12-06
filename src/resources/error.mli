@@ -29,6 +29,8 @@ module Web_app : sig
         (** A Docker runtime (with this image) on a Windows plan. *)
     | Vnet_integration_requires_basic of string
         (** VNet integration on a Free or Shared plan (with this SKU). *)
+    | Missing_root_virtual_application
+        (** Virtual applications were added, but none maps ["/"]. *)
 
   val to_string : t -> string
 end
