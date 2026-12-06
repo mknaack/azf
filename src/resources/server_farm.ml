@@ -199,6 +199,8 @@ let check_scaling c =
       error (Zone_redundancy_unsupported sku)
   | { zone_redundant = Some true; capacity; _ } when capacity < 2 ->
       error (Zone_redundancy_capacity capacity)
+  | { per_site_scaling = Some true; sku = F1 | D1 | B1 | B2 | B3; _ } ->
+      error (Per_site_scaling_unsupported sku)
   | { elastic_scale = Some true; sku = s; _ } when not (Sku.is_premium s) ->
       error (Elastic_scale_unsupported sku)
   | { maximum_elastic_worker_count = Some n; capacity; _ } when n < capacity ->

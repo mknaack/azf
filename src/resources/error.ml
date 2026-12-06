@@ -17,6 +17,7 @@ module Server_farm = struct
     | Invalid_capacity of int
     | Zone_redundancy_unsupported of string
     | Zone_redundancy_capacity of int
+    | Per_site_scaling_unsupported of string
     | Elastic_scale_unsupported of string
     | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }
     | Invalid_target_worker_count of int
@@ -38,6 +39,11 @@ module Server_farm = struct
     | Zone_redundancy_capacity n ->
         Printf.sprintf
           "Zone-redundant server farm capacity %d: must be at least 2" n
+    | Per_site_scaling_unsupported sku ->
+        Printf.sprintf
+          "Server farm SKU %s does not support per-site scaling: use a \
+           Standard or Premium SKU"
+          sku
     | Elastic_scale_unsupported sku ->
         Printf.sprintf
           "Server farm SKU %s does not support elastic scale: use a Premium SKU"
