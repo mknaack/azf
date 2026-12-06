@@ -31,6 +31,7 @@ module Web_app = struct
     | Missing_service_plan
     | Python_requires_linux of string
     | Docker_requires_linux of string
+    | Vnet_integration_requires_basic of string
 
   let to_string = function
     | Missing_name -> "Web app name is required"
@@ -44,6 +45,9 @@ module Web_app = struct
         Printf.sprintf "Python %s requires a Linux service plan" version
     | Docker_requires_linux image ->
         Printf.sprintf "Docker image %s requires a Linux service plan" image
+    | Vnet_integration_requires_basic sku ->
+        Printf.sprintf
+          "VNet integration requires a Basic or higher service plan, not %s" sku
 end
 
 module Arm = struct

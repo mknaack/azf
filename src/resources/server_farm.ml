@@ -100,6 +100,7 @@ let depends_on id c = { c with depends_on = c.depends_on @ [ id ] }
 let condition e c = { c with condition = Some e }
 let resource_id t = Resource_id.of_name ~type_name (Resource.state t).farm_name
 let is_linux t = (Resource.state t).config.os = Os.Linux
+let plan_sku t = (Resource.state t).config.sku
 
 type properties = { reserved : bool } [@@deriving yojson_of]
 

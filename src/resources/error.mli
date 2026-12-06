@@ -27,6 +27,8 @@ module Web_app : sig
         (** A Python runtime (with this version) on a Windows plan. *)
     | Docker_requires_linux of string
         (** A Docker runtime (with this image) on a Windows plan. *)
+    | Vnet_integration_requires_basic of string
+        (** VNet integration on a Free or Shared plan (with this SKU). *)
 
   val to_string : t -> string
 end
