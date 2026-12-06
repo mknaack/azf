@@ -183,3 +183,21 @@ let%expect_test "scaling" =
       }
     }
     |}]
+
+let%expect_test "premium skus" =
+  Server_farm.Sku.[ P0v3; P1mv3; P5mv3; P0v4; P2v4; P1mv4; P5mv4 ]
+  |> List.iter (fun sku ->
+      Printf.printf "%s %s %s %b\n"
+        (Server_farm.Sku.to_string sku)
+        (Server_farm.Sku.tier sku)
+        (Server_farm.Sku.family sku)
+        (Server_farm.Sku.is_premium sku));
+  [%expect {|
+    P0v3 PremiumV3 Pv3 true
+    P1mv3 PremiumV3 Pmv3 true
+    P5mv3 PremiumV3 Pmv3 true
+    P0v4 PremiumV4 Pv4 true
+    P2v4 PremiumV4 Pv4 true
+    P1mv4 PremiumV4 Pmv4 true
+    P5mv4 PremiumV4 Pmv4 true
+    |}]
