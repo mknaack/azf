@@ -13,7 +13,19 @@ module Storage_account : sig
 end
 
 module Server_farm : sig
-  type t = Missing_name | Invalid_name of string | Invalid_capacity of int
+  type t =
+    | Missing_name
+    | Invalid_name of string
+    | Invalid_capacity of int
+    | Zone_redundancy_unsupported of string
+        (** Zone redundancy on a non-Premium SKU (named here). *)
+    | Zone_redundancy_capacity of int
+        (** Zone redundancy with fewer than 3 workers. *)
+    | Elastic_scale_unsupported of string
+        (** Elastic scale on a non-Premium SKU (named here). *)
+    | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }
+        (** A maximum elastic worker count below the capacity. *)
+    | Invalid_target_worker_count of int
 
   val to_string : t -> string
 end

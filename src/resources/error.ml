@@ -11,7 +11,15 @@ module Storage_account = struct
 end
 
 module Server_farm = struct
-  type t = Missing_name | Invalid_name of string | Invalid_capacity of int
+  type t =
+    | Missing_name
+    | Invalid_name of string
+    | Invalid_capacity of int
+    | Zone_redundancy_unsupported of string
+    | Zone_redundancy_capacity of int
+    | Elastic_scale_unsupported of string
+    | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }
+    | Invalid_target_worker_count of int
 
   let to_string = function
     | Missing_name -> "Server farm name is required"
@@ -22,6 +30,26 @@ module Server_farm = struct
           name
     | Invalid_capacity n ->
         Printf.sprintf "Invalid server farm capacity %d: must be at least 1" n
+    | Zone_redundancy_unsupported sku ->
+        Printf.sprintf
+          "Server farm SKU %s does not support zone redundancy: use a Premium \
+           SKU"
+          sku
+    | Zone_redundancy_capacity n ->
+        Printf.sprintf
+          "Zone-redundant server farm capacity %d: must be at least 3" n
+    | Elastic_scale_unsupported sku ->
+        Printf.sprintf
+          "Server farm SKU %s does not support elastic scale: use a Premium SKU"
+          sku
+    | Invalid_maximum_elastic_worker_count { maximum; capacity } ->
+        Printf.sprintf
+          "Server farm maximum elastic worker count %d: must be at least the \
+           capacity %d"
+          maximum capacity
+    | Invalid_target_worker_count n ->
+        Printf.sprintf
+          "Invalid server farm target worker count %d: must be at least 0" n
 end
 
 module Web_app = struct

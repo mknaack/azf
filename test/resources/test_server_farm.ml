@@ -15,7 +15,13 @@ let%expect_test "defaults" =
       "apiVersion": "2022-09-01",
       "name": "myplan",
       "location": "[resourceGroup().location]",
-      "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+      "sku": {
+        "name": "F1",
+        "tier": "Free",
+        "size": "F1",
+        "family": "F",
+        "capacity": 1
+      },
       "kind": "app",
       "properties": { "reserved": false }
     }
@@ -45,7 +51,13 @@ let%expect_test "linux premium with tags and dependency" =
       "name": "my-plan",
       "location": "westeurope",
       "tags": { "env": "prod" },
-      "sku": { "name": "P1v3", "tier": "PremiumV3", "capacity": 3 },
+      "sku": {
+        "name": "P1v3",
+        "tier": "PremiumV3",
+        "size": "P1v3",
+        "family": "Pv3",
+        "capacity": 3
+      },
       "kind": "linux",
       "dependsOn": [
         "[resourceId('Microsoft.Network/virtualNetworks', 'vnet')]"
@@ -64,6 +76,17 @@ let%expect_test "validation" =
     Server_farm.(build [ name "my_plan" ]);
     Server_farm.(build [ name "My-Plan-01" ]);
     Server_farm.(build [ name "myplan"; capacity 0 ]);
+    Server_farm.(
+      build [ name "myplan"; sku S1; capacity 3; zone_redundant true ]);
+    Server_farm.(build [ name "myplan"; sku P1v3; zone_redundant true ]);
+    Server_farm.(
+      build [ name "myplan"; sku P1v3; capacity 3; zone_redundant true ]);
+    Server_farm.(build [ name "myplan"; sku B1; zone_redundant false ]);
+    Server_farm.(build [ name "myplan"; sku S1; elastic_scale true ]);
+    Server_farm.(
+      build
+        [ name "myplan"; sku P1v2; capacity 3; maximum_elastic_worker_count 2 ]);
+    Server_farm.(build [ name "myplan"; target_worker_count (-1) ]);
   ]
   |> List.iter (function
     | Ok farm ->
@@ -82,4 +105,54 @@ let%expect_test "validation" =
     Invalid server farm name "my_plan": must be 1-60 characters, letters, digits and hyphens only
     ok My-Plan-01
     Invalid server farm capacity 0: must be at least 1
+    Server farm SKU S1 does not support zone redundancy: use a Premium SKU
+    Zone-redundant server farm capacity 1: must be at least 3
+    ok myplan
+    ok myplan
+    Server farm SKU S1 does not support elastic scale: use a Premium SKU
+    Server farm maximum elastic worker count 2: must be at least the capacity 3
+    Invalid server farm target worker count -1: must be at least 0
+    |}]
+
+let%expect_test "scaling" =
+  print_result
+    Server_farm.(
+      build
+        [
+          name "myplan";
+          sku P1v3;
+          os Linux;
+          capacity 3;
+          zone_redundant true;
+          per_site_scaling false;
+          elastic_scale true;
+          maximum_elastic_worker_count 10;
+          target_worker_count 0;
+          target_worker_size Small;
+        ]);
+  [%expect
+    {|
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2022-09-01",
+      "name": "myplan",
+      "location": "[resourceGroup().location]",
+      "sku": {
+        "name": "P1v3",
+        "tier": "PremiumV3",
+        "size": "P1v3",
+        "family": "Pv3",
+        "capacity": 3
+      },
+      "kind": "linux",
+      "properties": {
+        "reserved": true,
+        "zoneRedundant": true,
+        "perSiteScaling": false,
+        "elasticScaleEnabled": true,
+        "maximumElasticWorkerCount": 10,
+        "targetWorkerCount": 0,
+        "targetWorkerSizeId": 0
+      }
+    }
     |}]
