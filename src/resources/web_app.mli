@@ -313,7 +313,8 @@ val basic_publishing_credentials : ftp:bool -> scm:bool -> config -> config
 
 val add_custom_domain : ?ssl:Custom_domain.ssl -> string -> config -> config
 (** Adds a [hostNameBindings] child for this host name. [ssl] defaults to
-    [No_ssl]. Each binding depends on the previous one, because App Service
+    [No_ssl]. Custom domains need a Shared or higher plan, and [Sni] a Basic or
+    higher one. Each binding depends on the previous one, because App Service
     rejects concurrent binding updates on one site. *)
 
 val resource_id : t -> Azf.Resource_id.t

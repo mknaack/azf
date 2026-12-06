@@ -836,18 +836,28 @@ let%expect_test "auth secret setting must be an app setting" =
     {| Auth client secret setting "MISSING" is not one of the app settings |}]
 
 let%expect_test "custom domains are validated" =
-  let try_domains domains =
+  let try_domains ?(sku = Server_farm.Sku.B1) ?ssl domains =
     print_result
       Web_app.(
         build
           (name "myapp"
-          :: service_plan (plan ())
-          :: List.map (fun d -> add_custom_domain d) domains))
+          :: service_plan (plan ~sku ())
+          :: List.map (fun d -> add_custom_domain ?ssl d) domains))
   in
   try_domains [ "localhost" ];
+  try_domains [ "https://www.example.com/" ];
+  try_domains [ "www..example.com" ];
+  try_domains [ "-www.example.com" ];
   try_domains [ "www.example.com"; "WWW.example.com" ];
+  try_domains ~sku:F1 [ "www.example.com" ];
+  try_domains ~sku:D1 ~ssl:(Sni (String "ABC")) [ "www.example.com" ];
   [%expect
     {|
     Invalid custom domain "localhost": must be a host name
+    Invalid custom domain "https://www.example.com/": must be a host name
+    Invalid custom domain "www..example.com": must be a host name
+    Invalid custom domain "-www.example.com": must be a host name
     Custom domain "WWW.example.com" is added more than once
+    Custom domains require a Shared or higher service plan, not F1
+    SNI SSL bindings require a Basic or higher service plan, not D1
     |}]

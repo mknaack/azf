@@ -233,12 +233,50 @@ let check_auth c =
       Error (Error.Web_app (Missing_auth_secret_setting s))
   | _ -> Ok ()
 
+let valid_host_name host =
+  let valid_label i label =
+    let n = String.length label in
+    (i = 0 && label = "*")
+    || n > 0 && n <= 63
+       && String.for_all
+            (function
+              | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' -> true | _ -> false)
+            label
+       && label.[0] <> '-'
+       && label.[n - 1] <> '-'
+  in
+  match String.split_on_char '.' host with
+  | [] | [ _ ] -> false
+  | labels ->
+      String.length host <= 253
+      && List.for_all Fun.id (List.mapi valid_label labels)
+
+let check_custom_domain_plan plan c =
+  let sku = Server_farm.plan_sku plan in
+  let has_sni =
+    List.exists
+      (fun ({ ssl; _ } : Custom_domain.t) ->
+        match ssl with Sni _ -> true | No_ssl -> false)
+      c.custom_domains
+  in
+  match (c.custom_domains, sku) with
+  | [], _ -> Ok ()
+  | _, F1 ->
+      Error
+        (Error.Web_app
+           (Custom_domain_requires_shared (Server_farm.Sku.to_string sku)))
+  | _, D1 when has_sni ->
+      Error
+        (Error.Web_app
+           (Ssl_binding_requires_basic (Server_farm.Sku.to_string sku)))
+  | _ -> Ok ()
+
 let check_custom_domains c =
   let rec go seen = function
     | [] -> Ok ()
     | ({ host_name; _ } : Custom_domain.t) :: rest ->
         let key = String.lowercase_ascii host_name in
-        if host_name = "" || not (String.contains host_name '.') then
+        if not (valid_host_name host_name) then
           Error (Error.Web_app (Invalid_custom_domain host_name))
         else if List.mem key seen then
           Error (Error.Web_app (Duplicate_custom_domain host_name))
@@ -722,6 +760,7 @@ let build transformers =
   let* () = check_virtual_applications config in
   let* () = check_auth config in
   let* () = check_custom_domains config in
+  let* () = check_custom_domain_plan plan config in
   let state = { app_name; plan; config } in
   Ok (Resource.make state (emit state))
 
