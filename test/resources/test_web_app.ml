@@ -448,3 +448,113 @@ let%expect_test "variables in names and settings are declared" =
       "outputs": {}
     }
     |}]
+
+let%expect_test "container app with vnet integration" =
+  let subnet =
+    Resource_id.child
+      (Resource_id.in_group ~resource_group:(Literal "hub")
+         ~type_name:"Microsoft.Network/virtualNetworks" (Literal "hub-vnet"))
+      ~type_name:"Microsoft.Network/virtualNetworks/subnets" (Literal "apps")
+  in
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ~os:Linux ());
+          runtime (Docker { image = "myacr.azurecr.io/api"; tag = "1.2.3" });
+          docker_registry "https://myacr.azurecr.io";
+          acr_use_managed_identity true;
+          identity System_assigned;
+          vnet_integration subnet;
+          vnet_route_all true;
+          vnet_image_pull true;
+          vnet_content_share false;
+          public_network_access Disabled;
+        ]);
+  [%expect
+    {|
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2022-09-01",
+      "name": "myapp",
+      "location": "[resourceGroup().location]",
+      "kind": "app,linux,container",
+      "identity": { "type": "SystemAssigned" },
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'myplan')]",
+        "httpsOnly": true,
+        "publicNetworkAccess": "Disabled",
+        "virtualNetworkSubnetId": "[resourceId('hub', 'Microsoft.Network/virtualNetworks/subnets', 'hub-vnet', 'apps')]",
+        "vnetImagePullEnabled": true,
+        "vnetContentShareEnabled": false,
+        "siteConfig": {
+          "alwaysOn": false,
+          "linuxFxVersion": "DOCKER|myacr.azurecr.io/api:1.2.3",
+          "minTlsVersion": "1.2",
+          "acrUseManagedIdentityCreds": true,
+          "vnetRouteAllEnabled": true,
+          "appSettings": [
+            {
+              "name": "DOCKER_REGISTRY_SERVER_URL",
+              "value": "https://myacr.azurecr.io"
+            }
+          ]
+        }
+      }
+    }
+    |}]
+
+let%expect_test "docker registry credentials" =
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ~os:Linux ());
+          runtime (Docker { image = "nginx"; tag = "latest" });
+          docker_registry ~username:(String "user")
+            ~password:(Parameter (Parameter.secure_string "registryPassword"))
+            "https://index.docker.io";
+        ]);
+  [%expect
+    {|
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2022-09-01",
+      "name": "myapp",
+      "location": "[resourceGroup().location]",
+      "kind": "app,linux,container",
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'myplan')]",
+        "httpsOnly": true,
+        "siteConfig": {
+          "alwaysOn": false,
+          "linuxFxVersion": "DOCKER|nginx:latest",
+          "minTlsVersion": "1.2",
+          "appSettings": [
+            {
+              "name": "DOCKER_REGISTRY_SERVER_URL",
+              "value": "https://index.docker.io"
+            },
+            { "name": "DOCKER_REGISTRY_SERVER_USERNAME", "value": "user" },
+            {
+              "name": "DOCKER_REGISTRY_SERVER_PASSWORD",
+              "value": "[parameters('registryPassword')]"
+            }
+          ]
+        }
+      }
+    }
+    |}]
+
+let%expect_test "docker requires a linux plan" =
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ());
+          runtime (Docker { image = "nginx"; tag = "latest" });
+        ]);
+  [%expect {| Docker image nginx:latest requires a Linux service plan |}]

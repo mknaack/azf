@@ -30,6 +30,7 @@ module Web_app = struct
     | Invalid_name of string
     | Missing_service_plan
     | Python_requires_linux of string
+    | Docker_requires_linux of string
 
   let to_string = function
     | Missing_name -> "Web app name is required"
@@ -41,6 +42,8 @@ module Web_app = struct
     | Missing_service_plan -> "Web app service plan is required"
     | Python_requires_linux version ->
         Printf.sprintf "Python %s requires a Linux service plan" version
+    | Docker_requires_linux image ->
+        Printf.sprintf "Docker image %s requires a Linux service plan" image
 end
 
 module Arm = struct
