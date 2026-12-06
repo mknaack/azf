@@ -117,6 +117,11 @@ let build transformers =
     Option.to_result ~none:(Error.Diagnostic_settings Missing_target)
       config.target
   in
+  let* () =
+    if Resource_id.is_external target_id then
+      Error (Error.Diagnostic_settings External_target)
+    else Ok ()
+  in
   let* workspace_id =
     Option.to_result ~none:(Error.Diagnostic_settings Missing_destination)
       config.workspace
@@ -124,6 +129,17 @@ let build transformers =
   let* () =
     if config.logs = [] && config.metrics = [] then
       Error (Error.Diagnostic_settings Missing_categories)
+    else Ok ()
+  in
+  let is_category : Log.t -> bool = function
+    | Category _ -> true
+    | All_logs | Audit -> false
+  in
+  let* () =
+    if
+      List.exists is_category config.logs
+      && List.exists (fun l -> not (is_category l)) config.logs
+    then Error (Error.Diagnostic_settings Mixed_log_selection)
     else Ok ()
   in
   let state = { setting_name; target_id; workspace_id; config } in
