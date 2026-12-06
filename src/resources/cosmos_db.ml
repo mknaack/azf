@@ -72,12 +72,9 @@ module Consistency = struct
 end
 
 module Tls_version = struct
-  type t = Tls_1_0 | Tls_1_1 | Tls_1_2
+  type t = Tls_1_2
 
-  let to_string = function
-    | Tls_1_0 -> "Tls"
-    | Tls_1_1 -> "Tls11"
-    | Tls_1_2 -> "Tls12"
+  let to_string = function Tls_1_2 -> "Tls12"
 end
 
 module Backup_policy = struct
