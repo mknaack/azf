@@ -82,7 +82,7 @@ val validate_name : string -> (string, Error.t) result
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
     [capacity] must be at least 1. Zone redundancy and elastic scale need a
-    Premium SKU, zone redundancy needs at least 3 workers, and
+    Premium SKU, zone redundancy needs at least 2 workers, and
     [maximum_elastic_worker_count] can't be below [capacity]. *)
 
 val name : string -> config -> config
@@ -113,7 +113,7 @@ val condition : Azf.Arm_expression.t -> config -> config
 
 val zone_redundant : bool -> config -> config
 (** [zoneRedundant]: spread the workers over availability zones. Needs a Premium
-    SKU and a {!val-capacity} of at least 3. Can't be changed after the plan is
+    SKU and a {!val-capacity} of at least 2. Can't be changed after the plan is
     created. *)
 
 val per_site_scaling : bool -> config -> config

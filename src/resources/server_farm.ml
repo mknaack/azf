@@ -197,7 +197,7 @@ let check_scaling c =
   match c with
   | { zone_redundant = Some true; sku = s; _ } when not (Sku.is_premium s) ->
       error (Zone_redundancy_unsupported sku)
-  | { zone_redundant = Some true; capacity; _ } when capacity < 3 ->
+  | { zone_redundant = Some true; capacity; _ } when capacity < 2 ->
       error (Zone_redundancy_capacity capacity)
   | { elastic_scale = Some true; sku = s; _ } when not (Sku.is_premium s) ->
       error (Elastic_scale_unsupported sku)
