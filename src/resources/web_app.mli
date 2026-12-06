@@ -32,6 +32,48 @@ module Runtime : sig
       ["DOCKER|myacr.azurecr.io/app:1.0"]. *)
 end
 
+module Ftps_state : sig
+  type t = All_allowed | Ftps_only | Disabled
+
+  val to_string : t -> string
+  (** ["AllAllowed"], ["FtpsOnly"] or ["Disabled"]. *)
+end
+
+module Tls_version : sig
+  type t = Tls_1_0 | Tls_1_1 | Tls_1_2 | Tls_1_3
+
+  val to_string : t -> string
+  (** e.g. ["1.2"]. *)
+end
+
+module Client_cert_mode : sig
+  type t = Required | Optional | Optional_interactive_user
+
+  val to_string : t -> string
+  (** ["Required"], ["Optional"] or ["OptionalInteractiveUser"]. *)
+end
+
+module Ip_restriction : sig
+  type action = Allow | Deny
+
+  type source =
+    | Ip_address of string  (** A CIDR range, e.g. ["10.0.0.0/24"]. *)
+    | Service_tag of string  (** e.g. ["AzureFrontDoor.Backend"]. *)
+    | Subnet of Azf.Resource_id.t
+
+  type t = { name : string; priority : int; action : action; source : source }
+  (** Lower [priority] values are evaluated first. *)
+end
+
+module Virtual_application : sig
+  type t = { virtual_path : string; physical_path : string; preload : bool }
+  (** e.g.
+      [{ virtual_path = "/"; physical_path = "site\\wwwroot"; preload = true }].
+  *)
+end
+
+type cors = { allowed_origins : string list; support_credentials : bool }
+
 type config = {
   name : Azf.Name.t option;
   service_plan : Server_farm.t option;
@@ -50,6 +92,17 @@ type config = {
   vnet_image_pull : bool option;
   vnet_content_share : bool option;
   public_network_access : Network_access.t option;
+  cors : cors option;
+  ftps_state : Ftps_state.t option;
+  min_tls_version : Tls_version.t;
+  http20_enabled : bool option;
+  health_check_path : string option;
+  client_affinity : bool option;
+  client_cert_mode : Client_cert_mode.t option;
+  ip_restrictions : Ip_restriction.t list;
+  scm_ip_restrictions : Ip_restriction.t list;
+  virtual_applications : Virtual_application.t list;
+  key_vault_reference_identity : Azf.Resource_id.t option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -149,6 +202,42 @@ val vnet_image_pull : bool -> config -> config
 
 val vnet_content_share : bool -> config -> config
 (** [vnetContentShareEnabled]: reach the content share through the VNet. *)
+
+val cors : ?support_credentials:bool -> string list -> config -> config
+(** [siteConfig.cors]: the origins allowed to call the app from a browser, e.g.
+    [["https://portal.azure.com"]]. [support_credentials] defaults to [false].
+*)
+
+val ftps_state : Ftps_state.t -> config -> config
+(** [siteConfig.ftpsState], e.g. [Disabled] to turn off FTP deployment. *)
+
+val min_tls_version : Tls_version.t -> config -> config
+(** [siteConfig.minTlsVersion], [Tls_1_2] by default. *)
+
+val http20_enabled : bool -> config -> config
+val health_check_path : string -> config -> config
+
+val client_affinity : bool -> config -> config
+(** [clientAffinityEnabled]: the ARR affinity cookie for sticky sessions. *)
+
+val client_cert_mode : Client_cert_mode.t -> config -> config
+(** Sets [clientCertEnabled] and [clientCertMode]. *)
+
+val add_ip_restriction : Ip_restriction.t -> config -> config
+(** Adds to [siteConfig.ipSecurityRestrictions]. A [Subnet] in this deployment
+    is added to [dependsOn]. *)
+
+val add_scm_ip_restriction : Ip_restriction.t -> config -> config
+(** Adds to [siteConfig.scmIpSecurityRestrictions], for the Kudu/deployment
+    site. *)
+
+val add_virtual_application : Virtual_application.t -> config -> config
+(** Adds to [siteConfig.virtualApplications]. *)
+
+val key_vault_reference_identity : Azf.Resource_id.t -> config -> config
+(** [keyVaultReferenceIdentity]: the user-assigned identity used to resolve Key
+    Vault references in app settings. Without it, the system-assigned identity
+    is used. *)
 
 val public_network_access : Network_access.t -> config -> config
 (** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)

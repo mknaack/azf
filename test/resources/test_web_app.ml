@@ -574,3 +574,122 @@ let%expect_test "vnet integration requires a basic plan" =
         ]);
   [%expect
     {| VNet integration requires a Basic or higher service plan, not F1 |}]
+
+let%expect_test "site config" =
+  let uai =
+    Resource_id.make
+      ~type_name:"Microsoft.ManagedIdentity/userAssignedIdentities" "app-id"
+  in
+  let subnet =
+    Resource_id.in_group ~resource_group:(Literal "hub")
+      ~type_name:"Microsoft.Network/virtualNetworks/subnets"
+      (Literal "hub-vnet/agents")
+  in
+  print_result
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ~os:Linux ());
+          cors ~support_credentials:true [ "https://portal.azure.com" ];
+          ftps_state Disabled;
+          min_tls_version Tls_1_3;
+          http20_enabled true;
+          health_check_path "/health";
+          client_affinity false;
+          client_cert_mode Optional_interactive_user;
+          add_ip_restriction
+            {
+              name = "front-door";
+              priority = 100;
+              action = Allow;
+              source = Service_tag "AzureFrontDoor.Backend";
+            };
+          add_ip_restriction
+            {
+              name = "office";
+              priority = 200;
+              action = Allow;
+              source = Ip_address "203.0.113.0/24";
+            };
+          add_scm_ip_restriction
+            {
+              name = "agents";
+              priority = 100;
+              action = Allow;
+              source = Subnet subnet;
+            };
+          add_virtual_application
+            {
+              virtual_path = "/";
+              physical_path = "site\\wwwroot";
+              preload = true;
+            };
+          identity (User_assigned [ uai ]);
+          key_vault_reference_identity uai;
+        ]);
+  [%expect
+    {|
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2022-09-01",
+      "name": "myapp",
+      "location": "[resourceGroup().location]",
+      "kind": "app,linux",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]": {}
+        }
+      },
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'myplan')]",
+        "httpsOnly": true,
+        "clientAffinityEnabled": false,
+        "clientCertEnabled": true,
+        "clientCertMode": "OptionalInteractiveUser",
+        "keyVaultReferenceIdentity": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', 'app-id')]",
+        "siteConfig": {
+          "alwaysOn": false,
+          "minTlsVersion": "1.3",
+          "ftpsState": "Disabled",
+          "http20Enabled": true,
+          "healthCheckPath": "/health",
+          "cors": {
+            "allowedOrigins": [ "https://portal.azure.com" ],
+            "supportCredentials": true
+          },
+          "ipSecurityRestrictions": [
+            {
+              "ipAddress": "AzureFrontDoor.Backend",
+              "tag": "ServiceTag",
+              "action": "Allow",
+              "priority": 100,
+              "name": "front-door"
+            },
+            {
+              "ipAddress": "203.0.113.0/24",
+              "action": "Allow",
+              "priority": 200,
+              "name": "office"
+            }
+          ],
+          "scmIpSecurityRestrictions": [
+            {
+              "vnetSubnetResourceId": "[resourceId('hub', 'Microsoft.Network/virtualNetworks/subnets', 'hub-vnet', 'agents')]",
+              "action": "Allow",
+              "priority": 100,
+              "name": "agents"
+            }
+          ],
+          "virtualApplications": [
+            {
+              "virtualPath": "/",
+              "physicalPath": "site\\wwwroot",
+              "preloadEnabled": true
+            }
+          ]
+        }
+      }
+    }
+    |}]
