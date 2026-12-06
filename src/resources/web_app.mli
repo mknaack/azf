@@ -88,7 +88,8 @@ module Auth : sig
     client_secret_setting_name : string option;
         (** The app setting holding the client secret. *)
     tenant_id : Azf.Arm_expression.t;
-        (** Gives [openIdIssuer = "https://sts.windows.net/<tenant_id>/v2.0"]. *)
+        (** Gives [openIdIssuer = "https://sts.windows.net/<tenant_id>/v2.0"].
+        *)
     allowed_audiences : Azf.Arm_expression.t list;
   }
 
@@ -116,7 +117,8 @@ end
 module Custom_domain : sig
   type ssl =
     | No_ssl
-    | Sni of Azf.Arm_expression.t  (** SNI SSL with this certificate thumbprint. *)
+    | Sni of Azf.Arm_expression.t
+        (** SNI SSL with this certificate thumbprint. *)
 
   type t = { host_name : string; ssl : ssl }
 end
@@ -294,6 +296,7 @@ val key_vault_reference_identity : Azf.Resource_id.t -> config -> config
     is used. *)
 
 val public_network_access : Network_access.t -> config -> config
+(** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
 
 val auth : Auth.t -> config -> config
 (** Adds the [authsettingsV2] child. A [client_secret_setting_name] must be one
@@ -312,7 +315,6 @@ val add_custom_domain : ?ssl:Custom_domain.ssl -> string -> config -> config
 (** Adds a [hostNameBindings] child for this host name. [ssl] defaults to
     [No_ssl]. Each binding depends on the previous one, because App Service
     rejects concurrent binding updates on one site. *)
-(** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
 
 val resource_id : t -> Azf.Resource_id.t
 
