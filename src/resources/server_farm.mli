@@ -18,20 +18,36 @@ module Sku : sig
     | P1v2
     | P2v2
     | P3v2
+    | P0v3
     | P1v3
     | P2v3
     | P3v3
+    | P1mv3
+    | P2mv3
+    | P3mv3
+    | P4mv3
+    | P5mv3
+    | P0v4
+    | P1v4
+    | P2v4
+    | P3v4
+    | P1mv4
+    | P2mv4
+    | P3mv4
+    | P4mv4
+    | P5mv4
 
   val to_string : t -> string
 
   val tier : t -> string
-  (** e.g. ["Free"], ["Standard"], ["PremiumV3"]. *)
+  (** e.g. ["Free"], ["Standard"], ["PremiumV3"]. The [m] sizes, e.g. [P1mv3],
+      are memory-optimized; Premium v4 is not in every region. *)
 
   val family : t -> string
-  (** e.g. ["F"], ["S"], ["Pv3"]. *)
+  (** e.g. ["F"], ["S"], ["Pv3"], ["Pmv3"]. *)
 
   val is_premium : t -> bool
-  (** PremiumV2 or PremiumV3. *)
+  (** PremiumV2, PremiumV3 or PremiumV4. *)
 end
 
 module Worker_size : sig
