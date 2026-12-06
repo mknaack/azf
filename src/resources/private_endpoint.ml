@@ -133,7 +133,6 @@ let endpoint_resource s ~location : Arm_resource.t =
   {
     id = endpoint_id s.endpoint_name;
     condition = c.condition;
-    scope = None;
     identity = None;
     api_version;
     location = Some location;
@@ -175,7 +174,6 @@ let zone_group_resource s : Arm_resource.t =
       Resource_id.child parent ~type_name:dns_zone_group_type_name
         (Literal "default");
     condition = s.config.condition;
-    scope = None;
     identity = None;
     api_version;
     location = None;

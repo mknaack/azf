@@ -24,10 +24,13 @@ and of_name_variable (v : Name.variable) =
   { name = v.name; value = of_name v.value }
 
 let segments id =
-  List.map of_name
-    (Option.to_list (Resource_id.full id)
-    @ Resource_id.group_arguments id
-    @ Resource_id.segments id)
+  Option.fold ~none:[]
+    ~some:(fun scope -> [ Resource_id scope ])
+    (Resource_id.scope id)
+  @ List.map of_name
+      (Option.to_list (Resource_id.full id)
+      @ Resource_id.group_arguments id
+      @ Resource_id.segments id)
 
 let resource_ids e =
   let add ids id =
@@ -82,9 +85,14 @@ let quote s = "'" ^ String.concat "''" (String.split_on_char '\'' s) ^ "'"
 let call name args = name ^ "(" ^ String.concat ", " args ^ ")"
 
 let rec resource_id_call id =
-  match Resource_id.full id with
-  | Some full -> inner (of_name full)
-  | None ->
+  match (Resource_id.full id, Resource_id.scope id) with
+  | Some full, _ -> inner (of_name full)
+  | None, Some scope ->
+      call "extensionResourceId"
+        (resource_id_call scope
+        :: quote (Resource_id.type_name id)
+        :: List.map inner (List.map of_name (Resource_id.segments id)))
+  | None, None ->
       call "resourceId"
         (List.map inner (List.map of_name (Resource_id.group_arguments id))
         @ quote (Resource_id.type_name id)

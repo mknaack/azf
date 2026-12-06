@@ -91,6 +91,16 @@ module Private_endpoint : sig
   val to_string : t -> string
 end
 
+module Diagnostic_settings : sig
+  type t =
+    | Missing_name
+    | Missing_target
+    | Missing_destination
+    | Missing_categories  (** Neither logs nor metrics. *)
+
+  val to_string : t -> string
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -100,5 +110,6 @@ type t =
   | App_insights of App_insights.t
   | Cosmos_db of Cosmos_db.t
   | Private_endpoint of Private_endpoint.t
+  | Diagnostic_settings of Diagnostic_settings.t
 
 val to_string : t -> string

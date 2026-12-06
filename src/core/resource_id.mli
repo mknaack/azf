@@ -31,6 +31,14 @@ val of_expression : type_name:string -> Name.t -> t
 (** A full resource id, e.g. [of_expression ~type_name (Parameter subnet_id)].
     Emitted as-is instead of as a [resourceId()] call. *)
 
+val extension : scope:t -> type_name:string -> Name.t -> t
+(** An extension resource applied to [scope], e.g. diagnostic settings on a web
+    app. Emitted as [extensionResourceId(resourceId(...), 'type', 'name')], and
+    as the resource's [scope]. *)
+
+val scope : t -> t option
+(** The [scope] given to {!extension}. *)
+
 val is_external : t -> bool
 (** Made by {!in_group} or {!of_expression}. Such resources are never deployed
     by the same template, so they are never added to [dependsOn]. *)

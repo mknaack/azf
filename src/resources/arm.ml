@@ -43,12 +43,14 @@ let same_resource a b =
 
 (* Extension resources (e.g. diagnostic settings) may share a name on different
    scopes. *)
-let same_scoped (a : Arm_resource.t) (b : Arm_resource.t) =
-  same_resource a.id b.id && Option.equal same_resource a.scope b.scope
+let rec same_scoped a b =
+  same_resource a b
+  && Option.equal same_scoped (Resource_id.scope a) (Resource_id.scope b)
 
 let rec first_duplicate = function
   | [] -> None
-  | (r : Arm_resource.t) :: rest when List.exists (same_scoped r) rest ->
+  | (r : Arm_resource.t) :: rest
+    when List.exists (fun (s : Arm_resource.t) -> same_scoped r.id s.id) rest ->
       Some r.id
   | _ :: rest -> first_duplicate rest
 

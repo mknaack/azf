@@ -3,15 +3,14 @@
 
 type t = {
   id : Resource_id.t;
-      (** The resource's type and name, emitted as [type] and [name]. *)
+      (** The resource's type and name, emitted as [type] and [name]. For an
+          {!Resource_id.extension}, its scope is emitted as [scope], in
+          {!Resource_id.relative} form. *)
   condition : Arm_expression.t option;
       (** Deploy only when this is true, e.g. [Parameter enable_auth]. A
           [reference()] to a skipped resource fails, so guard outputs and
           properties that use one with the same condition, e.g.
           [Call ("if", [ cond; reference; String "" ])]. *)
-  scope : Resource_id.t option;
-      (** The resource an extension resource (e.g. diagnostic settings) applies
-          to, emitted in {!Resource_id.relative} form. *)
   identity : Identity.t option;
   api_version : string;
   location : Arm_expression.t option;
@@ -45,7 +44,7 @@ val implicit_references : t -> Resource_id.t list
     deployment to [dependsOn]. *)
 
 val expressions : t -> Arm_expression.t list
-(** [condition] and the ids in [id], [depends_on], [scope] and [identity], whose
+(** [condition] and the ids in [id], [depends_on] and [identity], whose
     parameters and variables {!Deployment.to_string} adds to the template along
     with {!t.parameters} and {!t.variables}. *)
 

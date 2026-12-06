@@ -233,9 +233,9 @@ let%expect_test "extension resources may share a name on different scopes" =
          (Result.get_ok Storage_account.(build [ name "logs1" ])))
       with
       id =
-        Resource_id.make ~type_name:"Microsoft.Insights/diagnosticSettings"
-          "default";
-      scope = Some (Resource_id.make ~type_name:"Microsoft.Web/sites" scope);
+        Resource_id.extension
+          ~scope:(Resource_id.make ~type_name:"Microsoft.Web/sites" scope)
+          ~type_name:"Microsoft.Insights/diagnosticSettings" (Literal "default");
     }
   in
   let print r =

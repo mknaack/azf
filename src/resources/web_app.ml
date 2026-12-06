@@ -176,7 +176,6 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
   {
     id = Resource_id.of_name ~type_name app_name;
     condition = c.condition;
-    scope = None;
     identity = c.identity;
     api_version;
     location = Some location;
