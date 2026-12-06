@@ -91,6 +91,14 @@ module Cosmos_db : sig
     | Missing_partition_key of string
     | Invalid_partition_key of string list
     | Invalid_default_ttl of int
+    | Invalid_backup_interval of int
+        (** A periodic backup interval outside 60-1440 minutes. *)
+    | Invalid_backup_retention of int
+        (** A periodic backup retention outside 8-720 hours. *)
+    | Backup_retention_too_short of {
+        interval_minutes : int;
+        retention_hours : int;
+      }  (** Retention shorter than two backup intervals. *)
 
   val to_string : t -> string
 end

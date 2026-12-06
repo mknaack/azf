@@ -37,6 +37,33 @@ module Consistency : sig
   val to_string : t -> string
 end
 
+module Tls_version : sig
+  type t = Tls_1_0 | Tls_1_1 | Tls_1_2
+
+  val to_string : t -> string
+  (** ["Tls"], ["Tls11"] or ["Tls12"], as [minimalTlsVersion] takes them. *)
+end
+
+module Backup_policy : sig
+  type storage_redundancy = Geo | Local | Zone
+  type continuous_tier = Tier_7_days | Tier_30_days
+
+  type t =
+    | Periodic of {
+        interval_minutes : int;  (** 60-1440. *)
+        retention_hours : int;  (** 8-720, and at least two intervals. *)
+        storage_redundancy : storage_redundancy;
+      }
+    | Continuous of continuous_tier  (** Point-in-time restore. *)
+end
+
+module Network_acl_bypass : sig
+  type t = None_ | Azure_services
+
+  val to_string : t -> string
+  (** ["None"] or ["AzureServices"]. *)
+end
+
 module Capacity_mode : sig
   type t =
     | Provisioned
@@ -121,6 +148,16 @@ type config = {
   depends_on : Azf.Resource_id.t list;
   condition : Azf.Arm_expression.t option;
   identity : Azf.Identity.t option;
+  public_network_access : Network_access.t option;
+  disable_local_auth : bool option;
+  disable_key_based_metadata_write_access : bool option;
+  min_tls_version : Tls_version.t option;
+  backup_policy : Backup_policy.t option;
+  ip_rules : string list;
+  virtual_network_rules : Azf.Resource_id.t list;
+  network_acl_bypass : (Network_acl_bypass.t * Azf.Resource_id.t list) option;
+  cors : string list;
+  analytical_storage : bool option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -144,8 +181,9 @@ val validate_name : string -> (string, Error.t) result
 
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
-    Database names must be unique, and a serverless account's databases and
-    containers cannot set throughput. *)
+    Database names must be unique, a serverless account's databases and
+    containers cannot set throughput, and a periodic {!backup_policy} must be in
+    range. *)
 
 val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)
@@ -178,6 +216,46 @@ val condition : Azf.Arm_expression.t -> config -> config
 
 val identity : Azf.Identity.t -> config -> config
 (** The managed identity. *)
+
+val public_network_access : Network_access.t -> config -> config
+(** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
+
+val disable_local_auth : bool -> config -> config
+(** [disableLocalAuth]: with [true], only Entra ID (RBAC) access works, so
+    {!primary_key} and {!connection_string} still deploy but their keys are
+    rejected at runtime. *)
+
+val disable_key_based_metadata_write_access : bool -> config -> config
+(** [disableKeyBasedMetadataWriteAccess]: keys can't change databases or
+    containers; only ARM deployments can. *)
+
+val min_tls_version : Tls_version.t -> config -> config
+(** [minimalTlsVersion]. Unset, Azure uses [Tls_1_2]. *)
+
+val backup_policy : Backup_policy.t -> config -> config
+(** [backupPolicy]. {!build} checks the {!Backup_policy.Periodic} ranges. *)
+
+val add_ip_rule : string -> config -> config
+(** Adds an IP address or CIDR range to [ipRules]. *)
+
+val add_virtual_network_rule : Azf.Resource_id.t -> config -> config
+(** Allows this subnet (which needs the [Microsoft.AzureCosmosDB] service
+    endpoint) and sets [isVirtualNetworkFilterEnabled]. *)
+
+val network_acl_bypass :
+  ?resource_ids:Azf.Resource_id.t list ->
+  Network_acl_bypass.t ->
+  config ->
+  config
+(** [networkAclBypass], plus [networkAclBypassResourceIds], e.g. a Synapse
+    workspace. *)
+
+val cors : string list -> config -> config
+(** Adds origins to the account's [cors] rule, e.g.
+    [["https://portal.azure.com"]]. *)
+
+val analytical_storage : bool -> config -> config
+(** [enableAnalyticalStorage], for Synapse Link. *)
 
 val resource_id : t -> Azf.Resource_id.t
 
