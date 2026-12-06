@@ -184,7 +184,13 @@ let%expect_test "deployment infers dependsOn within the deployment" =
           "apiVersion": "2022-09-01",
           "name": "myplan",
           "location": "[resourceGroup().location]",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         },
@@ -355,7 +361,13 @@ let%expect_test "expression names skip validation and keep dependencies" =
           "apiVersion": "2022-09-01",
           "name": "[parameters('planName')]",
           "location": "[resourceGroup().location]",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         },
@@ -422,7 +434,13 @@ let%expect_test "variables in names and settings are declared" =
           "apiVersion": "2022-09-01",
           "name": "[concat(variables('base'), '-plan')]",
           "location": "[resourceGroup().location]",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         },

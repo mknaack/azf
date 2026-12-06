@@ -26,6 +26,19 @@ module Sku : sig
 
   val tier : t -> string
   (** e.g. ["Free"], ["Standard"], ["PremiumV3"]. *)
+
+  val family : t -> string
+  (** e.g. ["F"], ["S"], ["Pv3"]. *)
+
+  val is_premium : t -> bool
+  (** PremiumV2 or PremiumV3. *)
+end
+
+module Worker_size : sig
+  type t = Small | Medium | Large
+
+  val to_id : t -> int
+  (** [targetWorkerSizeId]: [0], [1] or [2]. *)
 end
 
 module Os : sig
@@ -43,6 +56,12 @@ type config = {
   tags : (string * string) list;
   depends_on : Azf.Resource_id.t list;
   condition : Azf.Arm_expression.t option;
+  zone_redundant : bool option;
+  per_site_scaling : bool option;
+  elastic_scale : bool option;
+  maximum_elastic_worker_count : int option;
+  target_worker_count : int option;
+  target_worker_size : Worker_size.t option;
 }
 (** Builder state. Turned into a validated {!t} by {!build}. *)
 
@@ -62,7 +81,9 @@ val validate_name : string -> (string, Error.t) result
 
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
-    [capacity] must be at least 1. *)
+    [capacity] must be at least 1. Zone redundancy and elastic scale need a
+    Premium SKU, zone redundancy needs at least 3 workers, and
+    [maximum_elastic_worker_count] can't be below [capacity]. *)
 
 val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)
@@ -89,6 +110,29 @@ val depends_on : Azf.Resource_id.t -> config -> config
 val condition : Azf.Arm_expression.t -> config -> config
 (** Deploy only when this is true, e.g. [Parameter deploy_x]. See
     {!Azf.Arm_resource.t.condition}. *)
+
+val zone_redundant : bool -> config -> config
+(** [zoneRedundant]: spread the workers over availability zones. Needs a Premium
+    SKU and a {!val-capacity} of at least 3. Can't be changed after the plan is
+    created. *)
+
+val per_site_scaling : bool -> config -> config
+(** [perSiteScaling]: let each app choose how many of the plan's workers it runs
+    on. *)
+
+val elastic_scale : bool -> config -> config
+(** [elasticScaleEnabled]: App Service automatic scaling. Needs a Premium SKU.
+*)
+
+val maximum_elastic_worker_count : int -> config -> config
+(** [maximumElasticWorkerCount]: the most workers automatic scaling may use; at
+    least {!val-capacity}. *)
+
+val target_worker_count : int -> config -> config
+(** [targetWorkerCount]. *)
+
+val target_worker_size : Worker_size.t -> config -> config
+(** [targetWorkerSizeId]. *)
 
 val resource_id : t -> Azf.Resource_id.t
 val is_linux : t -> bool

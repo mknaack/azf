@@ -51,7 +51,13 @@ let%expect_test "web app endpoint with a DNS zone" =
           "apiVersion": "2022-09-01",
           "name": "myplan",
           "location": "[resourceGroup().location]",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         },

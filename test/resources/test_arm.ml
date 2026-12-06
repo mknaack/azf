@@ -47,7 +47,13 @@ let%expect_test "location applies to resources without their own" =
           "apiVersion": "2022-09-01",
           "name": "myplan",
           "location": "northeurope",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         },
@@ -159,7 +165,13 @@ let%expect_test "quick_write writes name.json" =
           "apiVersion": "2022-09-01",
           "name": "p",
           "location": "[resourceGroup().location]",
-          "sku": { "name": "F1", "tier": "Free", "capacity": 1 },
+          "sku": {
+            "name": "F1",
+            "tier": "Free",
+            "size": "F1",
+            "family": "F",
+            "capacity": 1
+          },
           "kind": "app",
           "properties": { "reserved": false }
         }
