@@ -20,6 +20,7 @@ module Server_farm = struct
     | Per_site_scaling_unsupported of string
     | Elastic_scale_unsupported of string
     | Invalid_maximum_elastic_worker_count of { maximum : int; capacity : int }
+    | Maximum_elastic_worker_count_too_high of int
     | Invalid_target_worker_count of int
 
   let to_string = function
@@ -53,6 +54,11 @@ module Server_farm = struct
           "Server farm maximum elastic worker count %d: must be at least the \
            capacity %d"
           maximum capacity
+    | Maximum_elastic_worker_count_too_high n ->
+        Printf.sprintf
+          "Server farm maximum elastic worker count %d: automatic scaling \
+           allows at most 30"
+          n
     | Invalid_target_worker_count n ->
         Printf.sprintf
           "Invalid server farm target worker count %d: must be at least 0" n
