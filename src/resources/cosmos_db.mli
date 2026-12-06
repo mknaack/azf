@@ -182,8 +182,8 @@ val validate_name : string -> (string, Error.t) result
 val build : (config -> config) list -> (t, Error.t) result
 (** Applies the transformers to {!default} in order and validates the result.
     Database names must be unique, a serverless account's databases and
-    containers cannot set throughput, and a periodic {!backup_policy} must be in
-    range. *)
+    containers cannot set throughput, and a periodic {!val-backup_policy} must
+    be in range. *)
 
 val name : string -> config -> config
 (** A literal name, checked by {!validate_name} in {!build}. *)

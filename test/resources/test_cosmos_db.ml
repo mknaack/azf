@@ -525,7 +525,8 @@ let%expect_test "hardening" =
           cors [ "https://portal.azure.com"; "https://example.com" ];
           analytical_storage false;
         ]);
-  [%expect {|
+  [%expect
+    {|
     {
       "type": "Microsoft.DocumentDB/databaseAccounts",
       "apiVersion": "2025-04-15",
@@ -576,7 +577,8 @@ let%expect_test "continuous backup" =
   print_result
     Cosmos_db.(
       build [ name "mycosmos"; backup_policy (Continuous Tier_7_days) ]);
-  [%expect {|
+  [%expect
+    {|
     {
       "type": "Microsoft.DocumentDB/databaseAccounts",
       "apiVersion": "2025-04-15",
@@ -618,7 +620,8 @@ let%expect_test "backup policy errors" =
   try_backup 240 4;
   try_backup 1440 24;
   try_backup 1440 48;
-  [%expect {|
+  [%expect
+    {|
     Invalid Cosmos DB backup interval 30 minutes: must be 60-1440
     Invalid Cosmos DB backup retention 4 hours: must be 8-720
     Cosmos DB backup retention (24 hours) must be at least twice the backup interval (1440 minutes)
