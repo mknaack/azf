@@ -837,13 +837,19 @@ let%expect_test "auth secret setting must be an app setting" =
 
 let%expect_test "custom domains are validated" =
   let try_domains ?(sku = Server_farm.Sku.B1) ?ssl domains =
-    print_result
+    match
       Web_app.(
         build
           (name "myapp"
           :: service_plan (plan ~sku ())
           :: List.map (fun d -> add_custom_domain ?ssl d) domains))
+    with
+    | Ok _ -> print_endline ("ok: " ^ String.concat ", " domains)
+    | Error e -> print_endline (Error.to_string e)
   in
+  try_domains [ "www.example.com"; "api.example.com" ];
+  try_domains ~ssl:(Sni (String "ABC")) [ "*.my-app.example.co.uk" ];
+  try_domains ~sku:D1 [ "example.com" ];
   try_domains [ "localhost" ];
   try_domains [ "https://www.example.com/" ];
   try_domains [ "www..example.com" ];
@@ -853,6 +859,9 @@ let%expect_test "custom domains are validated" =
   try_domains ~sku:D1 ~ssl:(Sni (String "ABC")) [ "www.example.com" ];
   [%expect
     {|
+    ok: www.example.com, api.example.com
+    ok: *.my-app.example.co.uk
+    ok: example.com
     Invalid custom domain "localhost": must be a host name
     Invalid custom domain "https://www.example.com/": must be a host name
     Invalid custom domain "www..example.com": must be a host name
