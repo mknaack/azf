@@ -19,6 +19,51 @@ module Runtime = struct
     | Docker { image; tag } -> "DOCKER|" ^ image ^ ":" ^ tag
 end
 
+module Ftps_state = struct
+  type t = All_allowed | Ftps_only | Disabled
+
+  let to_string = function
+    | All_allowed -> "AllAllowed"
+    | Ftps_only -> "FtpsOnly"
+    | Disabled -> "Disabled"
+end
+
+module Tls_version = struct
+  type t = Tls_1_0 | Tls_1_1 | Tls_1_2 | Tls_1_3
+
+  let to_string = function
+    | Tls_1_0 -> "1.0"
+    | Tls_1_1 -> "1.1"
+    | Tls_1_2 -> "1.2"
+    | Tls_1_3 -> "1.3"
+end
+
+module Client_cert_mode = struct
+  type t = Required | Optional | Optional_interactive_user
+
+  let to_string = function
+    | Required -> "Required"
+    | Optional -> "Optional"
+    | Optional_interactive_user -> "OptionalInteractiveUser"
+end
+
+module Ip_restriction = struct
+  type action = Allow | Deny
+
+  type source =
+    | Ip_address of string
+    | Service_tag of string
+    | Subnet of Resource_id.t
+
+  type t = { name : string; priority : int; action : action; source : source }
+end
+
+module Virtual_application = struct
+  type t = { virtual_path : string; physical_path : string; preload : bool }
+end
+
+type cors = { allowed_origins : string list; support_credentials : bool }
+
 type config = {
   name : Name.t option;
   service_plan : Server_farm.t option;
@@ -37,6 +82,17 @@ type config = {
   vnet_image_pull : bool option;
   vnet_content_share : bool option;
   public_network_access : Network_access.t option;
+  cors : cors option;
+  ftps_state : Ftps_state.t option;
+  min_tls_version : Tls_version.t;
+  http20_enabled : bool option;
+  health_check_path : string option;
+  client_affinity : bool option;
+  client_cert_mode : Client_cert_mode.t option;
+  ip_restrictions : Ip_restriction.t list;
+  scm_ip_restrictions : Ip_restriction.t list;
+  virtual_applications : Virtual_application.t list;
+  key_vault_reference_identity : Resource_id.t option;
 }
 
 type state = { app_name : Name.t; plan : Server_farm.t; config : config }
@@ -64,6 +120,17 @@ let default =
     vnet_image_pull = None;
     vnet_content_share = None;
     public_network_access = None;
+    cors = None;
+    ftps_state = None;
+    min_tls_version = Tls_1_2;
+    http20_enabled = None;
+    health_check_path = None;
+    client_affinity = None;
+    client_cert_mode = None;
+    ip_restrictions = [];
+    scm_ip_restrictions = [];
+    virtual_applications = [];
+    key_vault_reference_identity = None;
   }
 
 let is_name_char = function
@@ -147,12 +214,77 @@ let vnet_content_share b c = { c with vnet_content_share = Some b }
 let public_network_access access c =
   { c with public_network_access = Some access }
 
+let cors ?(support_credentials = false) allowed_origins c =
+  { c with cors = Some { allowed_origins; support_credentials } }
+
+let ftps_state s c = { c with ftps_state = Some s }
+let min_tls_version v c = { c with min_tls_version = v }
+let http20_enabled b c = { c with http20_enabled = Some b }
+let health_check_path p c = { c with health_check_path = Some p }
+let client_affinity b c = { c with client_affinity = Some b }
+let client_cert_mode m c = { c with client_cert_mode = Some m }
+
+let add_ip_restriction r c =
+  { c with ip_restrictions = c.ip_restrictions @ [ r ] }
+
+let add_scm_ip_restriction r c =
+  { c with scm_ip_restrictions = c.scm_ip_restrictions @ [ r ] }
+
+let add_virtual_application v c =
+  { c with virtual_applications = c.virtual_applications @ [ v ] }
+
+let key_vault_reference_identity id c =
+  { c with key_vault_reference_identity = Some id }
+
 let resource_id t = Resource_id.of_name ~type_name (Resource.state t).app_name
 
 let default_host_name t =
   Arm_expression.Property (Reference (resource_id t), "defaultHostName")
 
 type app_setting = { name : string; value : Arm_expression.t }
+[@@deriving yojson_of]
+
+type cors_json = {
+  allowed_origins : string list; [@key "allowedOrigins"]
+  support_credentials : bool; [@key "supportCredentials"]
+}
+[@@deriving yojson_of]
+
+type ip_restriction_json = {
+  ip_address : string option; [@key "ipAddress"] [@yojson.option]
+  tag : string option; [@yojson.option]
+  vnet_subnet_resource_id : Arm_expression.t option;
+      [@key "vnetSubnetResourceId"] [@yojson.option]
+  action : string;
+  priority : int;
+  name : string;
+}
+[@@deriving yojson_of]
+
+let ip_restriction_json ({ name; priority; action; source } : Ip_restriction.t)
+    =
+  let action = match action with Allow -> "Allow" | Deny -> "Deny" in
+  let none =
+    {
+      ip_address = None;
+      tag = None;
+      vnet_subnet_resource_id = None;
+      action;
+      priority;
+      name;
+    }
+  in
+  match source with
+  | Ip_address ip -> { none with ip_address = Some ip }
+  | Service_tag tag ->
+      { none with ip_address = Some tag; tag = Some "ServiceTag" }
+  | Subnet id -> { none with vnet_subnet_resource_id = Some (Resource_id id) }
+
+type virtual_application_json = {
+  virtual_path : string; [@key "virtualPath"]
+  physical_path : string; [@key "physicalPath"]
+  preload_enabled : bool; [@key "preloadEnabled"]
+}
 [@@deriving yojson_of]
 
 type site_config = {
@@ -171,6 +303,16 @@ type site_config = {
       [@key "acrUseManagedIdentityCreds"] [@yojson.option]
   vnet_route_all_enabled : bool option;
       [@key "vnetRouteAllEnabled"] [@yojson.option]
+  ftps_state : string option; [@key "ftpsState"] [@yojson.option]
+  http20_enabled : bool option; [@key "http20Enabled"] [@yojson.option]
+  health_check_path : string option; [@key "healthCheckPath"] [@yojson.option]
+  cors : cors_json option; [@yojson.option]
+  ip_security_restrictions : ip_restriction_json list;
+      [@key "ipSecurityRestrictions"] [@yojson_drop_if List.is_empty]
+  scm_ip_security_restrictions : ip_restriction_json list;
+      [@key "scmIpSecurityRestrictions"] [@yojson_drop_if List.is_empty]
+  virtual_applications : virtual_application_json list;
+      [@key "virtualApplications"] [@yojson_drop_if List.is_empty]
   app_settings : app_setting list;
       [@key "appSettings"] [@yojson_drop_if List.is_empty]
 }
@@ -187,15 +329,20 @@ type properties = {
       [@key "vnetImagePullEnabled"] [@yojson.option]
   vnet_content_share_enabled : bool option;
       [@key "vnetContentShareEnabled"] [@yojson.option]
+  client_affinity_enabled : bool option;
+      [@key "clientAffinityEnabled"] [@yojson.option]
+  client_cert_enabled : bool option; [@key "clientCertEnabled"] [@yojson.option]
+  client_cert_mode : string option; [@key "clientCertMode"] [@yojson.option]
+  key_vault_reference_identity : Arm_expression.t option;
+      [@key "keyVaultReferenceIdentity"] [@yojson.option]
   site_config : site_config; [@key "siteConfig"]
 }
 [@@deriving yojson_of]
 
-let site_config ~linux ~always_on ~app_settings ~acr_use_managed_identity
-    ~vnet_route_all runtime =
+let site_config ~linux (c : config) =
   let none =
     {
-      always_on;
+      always_on = c.always_on;
       linux_fx_version = None;
       net_framework_version = None;
       node_version = None;
@@ -203,13 +350,31 @@ let site_config ~linux ~always_on ~app_settings ~acr_use_managed_identity
       java_version = None;
       java_container = None;
       java_container_version = None;
-      min_tls_version = "1.2";
-      acr_use_managed_identity_creds = acr_use_managed_identity;
-      vnet_route_all_enabled = vnet_route_all;
-      app_settings;
+      min_tls_version = Tls_version.to_string c.min_tls_version;
+      acr_use_managed_identity_creds = c.acr_use_managed_identity;
+      vnet_route_all_enabled = c.vnet_route_all;
+      ftps_state = Option.map Ftps_state.to_string c.ftps_state;
+      http20_enabled = c.http20_enabled;
+      health_check_path = c.health_check_path;
+      cors =
+        Option.map
+          (fun ({ allowed_origins; support_credentials } : cors) ->
+            { allowed_origins; support_credentials })
+          c.cors;
+      ip_security_restrictions = List.map ip_restriction_json c.ip_restrictions;
+      scm_ip_security_restrictions =
+        List.map ip_restriction_json c.scm_ip_restrictions;
+      virtual_applications =
+        List.map
+          (fun ({ virtual_path; physical_path; preload } :
+                 Virtual_application.t) ->
+            { virtual_path; physical_path; preload_enabled = preload })
+          c.virtual_applications;
+      app_settings =
+        List.map (fun (name, value) -> { name; value }) c.app_settings;
     }
   in
-  match runtime with
+  match c.runtime with
   | None -> none
   | Some runtime when linux ->
       { none with linux_fx_version = Some (Runtime.to_string runtime) }
@@ -233,8 +398,23 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
   let subnet =
     Option.map (fun id -> Arm_expression.Resource_id id) c.vnet_subnet
   in
+  let restriction_subnets =
+    List.filter_map
+      (fun (r : Ip_restriction.t) ->
+        match r.source with
+        | Subnet id -> Some (Arm_expression.Resource_id id)
+        | Ip_address _ | Service_tag _ -> None)
+      (c.ip_restrictions @ c.scm_ip_restrictions)
+  in
+  let key_vault_identity =
+    Option.map
+      (fun id -> Arm_expression.Resource_id id)
+      c.key_vault_reference_identity
+  in
   let expressions =
     (location :: Resource_id plan_id :: Option.to_list subnet)
+    @ Option.to_list key_vault_identity
+    @ restriction_subnets
     @ List.map snd c.app_settings
   in
   let kind =
@@ -265,15 +445,12 @@ let arm_resource { app_name; plan; config = c } ~location : Arm_resource.t =
           virtual_network_subnet_id = subnet;
           vnet_image_pull_enabled = c.vnet_image_pull;
           vnet_content_share_enabled = c.vnet_content_share;
-          site_config =
-            site_config
-              ~linux:(Server_farm.is_linux plan)
-              ~always_on:c.always_on
-              ~acr_use_managed_identity:c.acr_use_managed_identity
-              ~vnet_route_all:c.vnet_route_all
-              ~app_settings:
-                (List.map (fun (name, value) -> { name; value }) c.app_settings)
-              c.runtime;
+          client_affinity_enabled = c.client_affinity;
+          client_cert_enabled = Option.map (fun _ -> true) c.client_cert_mode;
+          client_cert_mode =
+            Option.map Client_cert_mode.to_string c.client_cert_mode;
+          key_vault_reference_identity = key_vault_identity;
+          site_config = site_config ~linux:(Server_farm.is_linux plan) c;
         };
   }
 
