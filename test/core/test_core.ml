@@ -58,7 +58,6 @@ let minimal_resource : Arm_resource.t =
   {
     id = Resource_id.make ~type_name:"Microsoft.Web/serverfarms" "myplan";
     condition = None;
-    scope = None;
     identity = None;
     api_version = "2022-09-01";
     location = None;
@@ -595,10 +594,9 @@ let%expect_test "condition, scope and identity" =
     {
       minimal_resource with
       id =
-        Resource_id.make ~type_name:"Microsoft.Insights/diagnosticSettings"
-          "default";
+        Resource_id.extension ~scope:site
+          ~type_name:"Microsoft.Insights/diagnosticSettings" (Literal "default");
       condition = Some (Parameter enable);
-      scope = Some site;
     }
   in
   print_endline

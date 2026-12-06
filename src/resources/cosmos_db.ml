@@ -330,7 +330,6 @@ let child ~condition ~id ~parent properties : Arm_resource.t =
   {
     id;
     condition;
-    scope = None;
     identity = None;
     api_version;
     location = None;
@@ -395,7 +394,6 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
   {
     id = Resource_id.of_name ~type_name account_name;
     condition = c.condition;
-    scope = None;
     identity = c.identity;
     api_version;
     location = Some location;

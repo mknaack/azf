@@ -2,8 +2,9 @@ type group =
   | Current
   | Group of { subscription : Name.t option; resource_group : Name.t }
   | Full of Name.t
+  | Extension of t
 
-type t = { type_name : string; segments : Name.t list; group : group }
+and t = { type_name : string; segments : Name.t list; group : group }
 
 let split = function
   | Name.Literal s ->
@@ -20,6 +21,10 @@ let in_group ?subscription ~resource_group ~type_name name =
   }
 
 let of_expression ~type_name id = { type_name; segments = []; group = Full id }
+
+let extension ~scope ~type_name name =
+  { (of_name ~type_name name) with group = Extension scope }
+
 let make ~type_name name = of_name ~type_name (Literal name)
 
 let child parent ~type_name name =
@@ -36,7 +41,7 @@ let child parent ~type_name name =
         group =
           Full (Name.Concat [ id; Literal ("/" ^ child_type ^ "/"); name ]);
       }
-  | Current | Group _ ->
+  | Current | Group _ | Extension _ ->
       { parent with type_name; segments = parent.segments @ split name }
 
 let type_name t = t.type_name
@@ -44,12 +49,23 @@ let segments t = t.segments
 
 let group_arguments t =
   match t.group with
-  | Current | Full _ -> []
+  | Current | Full _ | Extension _ -> []
   | Group { subscription; resource_group } ->
       Option.to_list subscription @ [ resource_group ]
 
-let full t = match t.group with Full id -> Some id | Current | Group _ -> None
-let is_external t = match t.group with Current -> false | _ -> true
+let full t =
+  match t.group with
+  | Full id -> Some id
+  | Current | Group _ | Extension _ -> None
+
+let scope t =
+  match t.group with
+  | Extension scope -> Some scope
+  | Current | Group _ | Full _ -> None
+
+let is_external t =
+  match t.group with Current | Extension _ -> false | Group _ | Full _ -> true
+
 let parts = function Name.Concat parts -> parts | name -> [ name ]
 
 let merge_literals parts =
@@ -61,7 +77,9 @@ let merge_literals parts =
     parts []
 
 let rec name t =
-  match t.group with Full id -> id | Current | Group _ -> joined_name t
+  match t.group with
+  | Full id -> id
+  | Current | Group _ | Extension _ -> joined_name t
 
 and joined_name t =
   let separated =
@@ -74,7 +92,9 @@ and joined_name t =
   match merge_literals separated with [ name ] -> name | parts -> Concat parts
 
 let rec relative t =
-  match t.group with Full id -> id | Current | Group _ -> relative_name t
+  match t.group with
+  | Full id -> id
+  | Current | Group _ | Extension _ -> relative_name t
 
 and relative_name t =
   let namespace, types =
@@ -93,16 +113,17 @@ and relative_name t =
   in
   match merge_literals parts with [ name ] -> name | parts -> Concat parts
 
-let equal_group a b =
+let rec equal_group a b =
   match (a, b) with
   | Current, Current -> true
   | Group a, Group b ->
       Option.equal Name.equal a.subscription b.subscription
       && Name.equal a.resource_group b.resource_group
   | Full a, Full b -> Name.equal a b
+  | Extension a, Extension b -> equal a b
   | _ -> false
 
-let equal a b =
+and equal a b =
   String.equal a.type_name b.type_name
   && List.equal Name.equal a.segments b.segments
   && equal_group a.group b.group

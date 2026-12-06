@@ -100,7 +100,6 @@ let arm_resource { component_name; workspace; config = c } ~location :
   {
     id = Resource_id.of_name ~type_name component_name;
     condition = c.condition;
-    scope = None;
     identity = None;
     api_version;
     location = Some location;

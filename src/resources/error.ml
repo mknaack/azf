@@ -195,6 +195,21 @@ module Private_endpoint = struct
     | Missing_subnet -> "Private endpoint subnet is required"
 end
 
+module Diagnostic_settings = struct
+  type t =
+    | Missing_name
+    | Missing_target
+    | Missing_destination
+    | Missing_categories
+
+  let to_string = function
+    | Missing_name -> "Diagnostic settings name is required"
+    | Missing_target -> "Diagnostic settings target is required"
+    | Missing_destination -> "Diagnostic settings workspace is required"
+    | Missing_categories ->
+        "Diagnostic settings need at least one log or metric category"
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -204,6 +219,7 @@ type t =
   | App_insights of App_insights.t
   | Cosmos_db of Cosmos_db.t
   | Private_endpoint of Private_endpoint.t
+  | Diagnostic_settings of Diagnostic_settings.t
 
 let to_string = function
   | Storage_account e -> Storage_account.to_string e
@@ -214,3 +230,4 @@ let to_string = function
   | App_insights e -> App_insights.to_string e
   | Cosmos_db e -> Cosmos_db.to_string e
   | Private_endpoint e -> Private_endpoint.to_string e
+  | Diagnostic_settings e -> Diagnostic_settings.to_string e

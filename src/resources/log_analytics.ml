@@ -93,7 +93,6 @@ let arm_resource { workspace_name; config = c } ~location : Arm_resource.t =
   {
     id = Resource_id.of_name ~type_name workspace_name;
     condition = c.condition;
-    scope = None;
     identity = None;
     api_version;
     location = Some location;

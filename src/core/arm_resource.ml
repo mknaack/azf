@@ -17,7 +17,6 @@ let is_empty = function [] -> true | _ :: _ -> false
 type t = {
   id : Resource_id.t;
   condition : Arm_expression.t option;
-  scope : Resource_id.t option;
   identity : Identity.t option;
   api_version : string;
   location : Arm_expression.t option;
@@ -57,7 +56,7 @@ let yojson_of_t (t : t) =
       scope =
         Option.map
           (fun scope -> Arm_expression.of_name (Resource_id.relative scope))
-          t.scope;
+          (Resource_id.scope t.id);
       location = t.location;
       tags = t.tags;
       sku = t.sku;
@@ -73,7 +72,7 @@ let yojson_of_t (t : t) =
 let resource_id (t : t) = t.id
 
 let implicit_references (t : t) =
-  Option.to_list t.scope
+  Option.to_list (Resource_id.scope t.id)
   @ Option.fold ~none:[] ~some:Identity.resource_ids t.identity
   @ Option.fold ~none:[] ~some:Arm_expression.resource_ids t.condition
 
@@ -81,7 +80,7 @@ let expressions (t : t) =
   Option.to_list t.condition
   @ List.map
       (fun id -> Arm_expression.Resource_id id)
-      ((t.id :: t.depends_on) @ Option.to_list t.scope
+      ((t.id :: t.depends_on)
       @ Option.fold ~none:[] ~some:Identity.resource_ids t.identity)
 
 let to_string t = Yojson.Safe.pretty_to_string (yojson_of_t t)
