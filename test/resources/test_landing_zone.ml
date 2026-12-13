@@ -61,11 +61,20 @@ let template =
           add_dns_zone "site-zone" dns_zone;
         ])
   in
+  let* diagnostics =
+    Diagnostic_settings.(
+      build
+        [
+          name "sample-diagnostics";
+          target (Web_app.resource_id site);
+          workspace logs;
+          add_log (Category "AppServiceHTTPLogs");
+          add_metric All_metrics;
+        ])
+  in
   let cosmos_id = Cosmos_db.resource_id cosmos in
   let insights_id = App_insights.resource_id insights in
-  let site_id = Web_app.resource_id site in
-  let workspace = Arm_expression.Resource_id (Log_analytics.resource_id logs) in
-  (* These three legacy/less-common child types have no dedicated builders. *)
+  (* These two legacy/less-common child types have no dedicated builders. *)
   let role =
     child ~parent:cosmos_id
       ~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions"
@@ -114,33 +123,6 @@ let template =
                ] );
          ])
   in
-  let diagnostics =
-    child ~parent:site_id
-      ~type_name:"Microsoft.Web/sites/providers/diagnosticSettings"
-      ~name:"microsoft.insights/sample-diagnostics"
-      ~api_version:"2021-05-01-preview" ~expressions:[ workspace ]
-      (`Assoc
-         [
-           ("workspaceId", Arm_expression.yojson_of_t workspace);
-           ( "logs",
-             `List
-               [
-                 `Assoc
-                   [
-                     ("category", `String "AppServiceHTTPLogs");
-                     ("enabled", `Bool true);
-                   ];
-               ] );
-           ( "metrics",
-             `List
-               [
-                 `Assoc
-                   [
-                     ("category", `String "AllMetrics"); ("enabled", `Bool true);
-                   ];
-               ] );
-         ])
-  in
   Arm.(
     build
       [
@@ -151,7 +133,7 @@ let template =
         add_arm_resource detection;
         add_resource plan;
         add_resource site;
-        add_arm_resource diagnostics;
+        add_resource diagnostics;
         add_resource endpoint;
       ])
 
@@ -180,6 +162,7 @@ let%expect_test
     Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions
     Microsoft.Insights/components
     Microsoft.Insights/components/ProactiveDetectionConfigs
+    Microsoft.Insights/diagnosticSettings
     Microsoft.Network/privateEndpoints
     Microsoft.Network/privateEndpoints/privateDnsZoneGroups
     Microsoft.OperationalInsights/workspaces
@@ -188,7 +171,6 @@ let%expect_test
     Microsoft.Web/sites/basicPublishingCredentialsPolicies
     Microsoft.Web/sites/config
     Microsoft.Web/sites/hostNameBindings
-    Microsoft.Web/sites/providers/diagnosticSettings
     |}];
   let check_dependency type_name dependency =
     let resource = find_resource resources type_name in
@@ -199,7 +181,9 @@ let%expect_test
     "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'sample-cosmos')]";
   check_dependency "Microsoft.Insights/components/ProactiveDetectionConfigs"
     "[resourceId('Microsoft.Insights/components', 'sample-insights')]";
-  check_dependency "Microsoft.Web/sites/providers/diagnosticSettings"
+  check_dependency "Microsoft.Insights/diagnosticSettings"
+    "[resourceId('Microsoft.Web/sites', 'sample-site')]";
+  check_dependency "Microsoft.Insights/diagnosticSettings"
     "[resourceId('Microsoft.OperationalInsights/workspaces', \
      'sample-workspace')]";
   check_dependency "Microsoft.Network/privateEndpoints/privateDnsZoneGroups"
