@@ -735,20 +735,24 @@ let%expect_test "SQL RBAC validation errors" =
     | Ok _ -> print_endline "ok"
     | Error e -> print_endline (Error.to_string e)
   in
+  let role_guid = "11111111-1111-1111-1111-111111111111" in
+  let assignment_guid = "22222222-2222-2222-2222-222222222222" in
   show (Cosmos_db.Role_definition.build []);
-  show Cosmos_db.Role_definition.(build [ id "1111" ]);
-  show Cosmos_db.Role_definition.(build [ id "1111"; role_name "Reader" ]);
+  show Cosmos_db.Role_definition.(build [ id "not-a-guid" ]);
+  show Cosmos_db.Role_definition.(build [ id role_guid ]);
+  show Cosmos_db.Role_definition.(build [ id role_guid; role_name "Reader" ]);
   show (Cosmos_db.Role_assignment.build []);
-  show Cosmos_db.Role_assignment.(build [ id "2222" ]);
+  show Cosmos_db.Role_assignment.(build [ id "not-a-guid" ]);
+  show Cosmos_db.Role_assignment.(build [ id assignment_guid ]);
   show
     Cosmos_db.Role_assignment.(
-      build [ id "2222"; role_definition_id (String "role-id") ]);
+      build [ id assignment_guid; role_definition_id (String "role-id") ]);
   let role =
     Result.get_ok
       Cosmos_db.Role_definition.(
         build
           [
-            id "1111";
+            id role_guid;
             role_name "Reader";
             add_permission
               [ "Microsoft.DocumentDB/databaseAccounts/readMetadata" ];
@@ -763,10 +767,12 @@ let%expect_test "SQL RBAC validation errors" =
   [%expect
     {|
     Cosmos DB role definition id is required
+    Invalid Cosmos DB role definition id "not-a-guid": must be a GUID
     Cosmos DB role definition name is required
     Cosmos DB role definition "Reader" needs at least one action
     Cosmos DB role assignment id is required
+    Invalid Cosmos DB role assignment id "not-a-guid": must be a GUID
     Cosmos DB role assignment role definition is required
     Cosmos DB role assignment principal id is required
-    Duplicate Cosmos DB role definition "1111"
+    Duplicate Cosmos DB role definition "11111111-1111-1111-1111-111111111111"
     |}]

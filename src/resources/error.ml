@@ -195,10 +195,12 @@ module Cosmos_db = struct
         retention_hours : int;
       }
     | Missing_role_definition_id
+    | Invalid_role_definition_id of string
     | Missing_role_definition_name
     | Missing_role_definition_permissions of string
     | Duplicate_role_definition of string
     | Missing_role_assignment_id
+    | Invalid_role_assignment_id of string
     | Missing_role_assignment_role
     | Missing_role_assignment_principal
     | Duplicate_role_assignment of string
@@ -269,6 +271,9 @@ module Cosmos_db = struct
            backup interval (%d minutes)"
           retention_hours interval_minutes
     | Missing_role_definition_id -> "Cosmos DB role definition id is required"
+    | Invalid_role_definition_id id ->
+        Printf.sprintf "Invalid Cosmos DB role definition id %S: must be a GUID"
+          id
     | Missing_role_definition_name ->
         "Cosmos DB role definition name is required"
     | Missing_role_definition_permissions name ->
@@ -277,6 +282,9 @@ module Cosmos_db = struct
     | Duplicate_role_definition id ->
         Printf.sprintf "Duplicate Cosmos DB role definition %S" id
     | Missing_role_assignment_id -> "Cosmos DB role assignment id is required"
+    | Invalid_role_assignment_id id ->
+        Printf.sprintf "Invalid Cosmos DB role assignment id %S: must be a GUID"
+          id
     | Missing_role_assignment_role ->
         "Cosmos DB role assignment role definition is required"
     | Missing_role_assignment_principal ->
