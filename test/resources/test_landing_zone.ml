@@ -153,7 +153,7 @@ let%expect_test "representative landing zone" =
         },
         {
           "type": "Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions",
-          "apiVersion": "2022-11-15",
+          "apiVersion": "2025-04-15",
           "name": "sample-cosmos/11111111-1111-1111-1111-111111111111",
           "dependsOn": [
             "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'sample-cosmos')]"
