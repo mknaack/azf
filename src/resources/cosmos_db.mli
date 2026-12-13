@@ -142,11 +142,7 @@ end
     RBAC role definition for Cosmos DB NoSQL. *)
 module Role_definition : sig
   type kind = Custom_role | Built_in_role
-
-  type permission = {
-    data_actions : string list;
-    not_data_actions : string list;
-  }
+  type permission = { data_actions : string list }
 
   type config = {
     id : Azf.Name.t option;
@@ -178,8 +174,7 @@ module Role_definition : sig
   val kind : kind -> config -> config
   val add_assignable_scope : string -> config -> config
 
-  val add_permission :
-    ?not_data_actions:string list -> string list -> config -> config
+  val add_permission : string list -> config -> config
   (** [add_permission data_actions], e.g.
       [["Microsoft.DocumentDB/databaseAccounts/readMetadata"]]. *)
 end

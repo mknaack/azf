@@ -275,11 +275,7 @@ end
 
 module Role_definition = struct
   type kind = Custom_role | Built_in_role
-
-  type permission = {
-    data_actions : string list;
-    not_data_actions : string list;
-  }
+  type permission = { data_actions : string list }
 
   type config = {
     id : Name.t option;
@@ -331,11 +327,8 @@ module Role_definition = struct
   let add_assignable_scope s (c : config) =
     { c with assignable_scopes = c.assignable_scopes @ [ s ] }
 
-  let add_permission ?(not_data_actions = []) data_actions (c : config) =
-    {
-      c with
-      permissions = c.permissions @ [ { data_actions; not_data_actions } ];
-    }
+  let add_permission data_actions (c : config) =
+    { c with permissions = c.permissions @ [ { data_actions } ] }
 end
 
 module Role_assignment = struct
@@ -645,10 +638,7 @@ let role_definition_resource ~condition ~account_id (role : Role_definition.t) =
          permissions =
            List.map
              (fun (p : Role_definition.permission) ->
-               {
-                 data_actions = p.data_actions;
-                 not_data_actions = p.not_data_actions;
-               })
+               { data_actions = p.data_actions; not_data_actions = [] })
              c.permissions;
        })
 
