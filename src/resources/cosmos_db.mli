@@ -138,12 +138,95 @@ module Database : sig
   val add_container : Container.t -> config -> config
 end
 
+(** [Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions], a data-plane
+    RBAC role definition for Cosmos DB NoSQL. *)
+module Role_definition : sig
+  type kind = Custom_role | Built_in_role
+
+  type permission = {
+    data_actions : string list;
+    not_data_actions : string list;
+  }
+
+  type config = {
+    id : Azf.Name.t option;
+    role_name : string option;
+    kind : kind;
+    assignable_scopes : string list;
+    permissions : permission list;
+  }
+
+  type t
+  (** A validated SQL role definition. *)
+
+  val default : config
+  (** No id, role name or permissions, [Custom_role] kind, and ["/"] as the
+      default assignable scope when none are added. *)
+
+  val build : (config -> config) list -> (t, Error.t) result
+  (** Requires an id (a GUID), a role name, and at least one permission with
+      data actions. *)
+
+  val id : string -> config -> config
+  (** Literal GUID for the role definition resource name. *)
+
+  val id_of : Azf.Name.t -> config -> config
+  (** Expression GUID for the role definition resource name, e.g. via [guid()].
+  *)
+
+  val role_name : string -> config -> config
+  val kind : kind -> config -> config
+  val add_assignable_scope : string -> config -> config
+
+  val add_permission :
+    ?not_data_actions:string list -> string list -> config -> config
+  (** [add_permission data_actions], e.g.
+      [["Microsoft.DocumentDB/databaseAccounts/readMetadata"]]. *)
+end
+
+(** [Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments], assigning a
+    data-plane role to a principal. *)
+module Role_assignment : sig
+  type role = Definition of Role_definition.t | Id of Azf.Arm_expression.t
+
+  type config = {
+    id : Azf.Name.t option;
+    role : role option;
+    principal_id : Azf.Arm_expression.t option;
+    scope : Azf.Arm_expression.t option;
+  }
+
+  type t
+  (** A validated SQL role assignment. *)
+
+  val default : config
+  (** No id, role, principal or scope (defaults to the Cosmos DB account). *)
+
+  val build : (config -> config) list -> (t, Error.t) result
+  (** Requires an id (a GUID), a role definition and a principal id. *)
+
+  val id : string -> config -> config
+  val id_of : Azf.Name.t -> config -> config
+
+  val role_definition : Role_definition.t -> config -> config
+  (** References a {!Role_definition.t} on this account and adds it to
+      [dependsOn]. *)
+
+  val role_definition_id : Azf.Arm_expression.t -> config -> config
+  (** A role definition resource id, e.g. for a built-in role. *)
+
+  val principal_id : Azf.Arm_expression.t -> config -> config
+  val scope : Azf.Arm_expression.t -> config -> config
+end
+
 type config = {
   name : Azf.Name.t option;
   consistency : Consistency.t;
   capacity_mode : Capacity_mode.t;
   free_tier : bool;
   databases : Database.t list;
+  role_definitions : Role_definition.t list;
+  role_assignments : Role_assignment.t list;
   location : Azf.Location.t option;
   tags : (string * string) list;
   depends_on : Azf.Resource_id.t list;
@@ -170,6 +253,8 @@ type t = state Resource.t
 val type_name : string
 val database_type_name : string
 val container_type_name : string
+val role_definition_type_name : string
+val role_assignment_type_name : string
 val api_version : string
 
 val default : config
@@ -201,6 +286,8 @@ val free_tier : bool -> config -> config
 (** One free-tier account is allowed per subscription. *)
 
 val add_database : Database.t -> config -> config
+val add_role_definition : Role_definition.t -> config -> config
+val add_role_assignment : Role_assignment.t -> config -> config
 
 val location : Azf.Location.t -> config -> config
 (** Without it, the resource goes in the {!Arm.location} of its deployment, or

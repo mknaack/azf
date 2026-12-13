@@ -75,6 +75,15 @@ val target : Azf.Resource_id.t -> Group_id.t -> config -> config
     [target (Web_app.resource_id app) Sites]. It is added to [dependsOn] when it
     is in the same deployment. *)
 
+val target_web_app : Web_app.t -> config -> config
+(** Shorthand for [target (Web_app.resource_id app) Sites]. *)
+
+val target_cosmos_db : Cosmos_db.t -> config -> config
+(** Shorthand for [target (Cosmos_db.resource_id cosmos) Sql]. *)
+
+val target_storage_account : Storage_account.t -> Group_id.t -> config -> config
+(** Shorthand for [target (Storage_account.resource_id account) group_id]. *)
+
 val subnet : Azf.Resource_id.t -> config -> config
 (** The subnet the endpoint's network interface goes in. *)
 

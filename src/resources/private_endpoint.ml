@@ -72,6 +72,12 @@ let ( let* ) = Result.bind
 let name name c = { c with name = Some (Name.Literal name) }
 let name_of name c = { c with name = Some name }
 let target id group_id c = { c with target = Some (id, group_id) }
+let target_web_app app = target (Web_app.resource_id app) Sites
+let target_cosmos_db cosmos = target (Cosmos_db.resource_id cosmos) Sql
+
+let target_storage_account account group_id =
+  target (Storage_account.resource_id account) group_id
+
 let subnet id c = { c with subnet = Some id }
 let add_dns_zone name id c = { c with dns_zones = c.dns_zones @ [ (name, id) ] }
 let location location c = { c with location = Some location }
@@ -212,6 +218,6 @@ let build transformers =
     Option.to_result ~none:(Error.Private_endpoint Missing_subnet) config.subnet
   in
   let state = { endpoint_name; target_id; group_id; subnet_id; config } in
-  Ok (Resource.make state (emit state))
+  Ok (Resource.make ~id:(endpoint_id endpoint_name) state (emit state))
 
 let to_arm_resources t = Resource.to_arm_resources t

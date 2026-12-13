@@ -194,6 +194,14 @@ module Cosmos_db = struct
         interval_minutes : int;
         retention_hours : int;
       }
+    | Missing_role_definition_id
+    | Missing_role_definition_name
+    | Missing_role_definition_permissions of string
+    | Duplicate_role_definition of string
+    | Missing_role_assignment_id
+    | Missing_role_assignment_role
+    | Missing_role_assignment_principal
+    | Duplicate_role_assignment of string
 
   let invalid_id kind id =
     Printf.sprintf
@@ -260,6 +268,21 @@ module Cosmos_db = struct
           "Cosmos DB backup retention (%d hours) must be at least twice the \
            backup interval (%d minutes)"
           retention_hours interval_minutes
+    | Missing_role_definition_id -> "Cosmos DB role definition id is required"
+    | Missing_role_definition_name ->
+        "Cosmos DB role definition name is required"
+    | Missing_role_definition_permissions name ->
+        Printf.sprintf "Cosmos DB role definition %S needs at least one action"
+          name
+    | Duplicate_role_definition id ->
+        Printf.sprintf "Duplicate Cosmos DB role definition %S" id
+    | Missing_role_assignment_id -> "Cosmos DB role assignment id is required"
+    | Missing_role_assignment_role ->
+        "Cosmos DB role assignment role definition is required"
+    | Missing_role_assignment_principal ->
+        "Cosmos DB role assignment principal id is required"
+    | Duplicate_role_assignment id ->
+        Printf.sprintf "Duplicate Cosmos DB role assignment %S" id
 end
 
 module Private_endpoint = struct

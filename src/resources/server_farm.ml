@@ -264,7 +264,9 @@ let build transformers =
           Result.map
             (fun farm_name ->
               let state = { farm_name; config } in
-              Resource.make state (emit state))
+              Resource.make
+                ~id:(Resource_id.of_name ~type_name farm_name)
+                state (emit state))
             (Name.check_literal validate_name name))
 
 let to_arm_resource t =

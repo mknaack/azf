@@ -136,7 +136,10 @@ let build transformers =
   in
   let* () = validate_sampling config.sampling_percentage in
   let state = { component_name; workspace; config } in
-  Ok (Resource.make state (emit state))
+  Ok
+    (Resource.make
+       ~id:(Resource_id.of_name ~type_name component_name)
+       state (emit state))
 
 let to_arm_resource t =
   arm_resource (Resource.state t)

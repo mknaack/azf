@@ -828,3 +828,35 @@ let%expect_test "extension on an extension" =
     "Microsoft.Web/sites/myapp/providers/Microsoft.Insights/diagnosticSettings/default/providers/Microsoft.Authorization/locks/nodelete"
     "[extensionResourceId(extensionResourceId(resourceId('Microsoft.Web/sites', 'myapp'), 'Microsoft.Insights/diagnosticSettings', 'default'), 'Microsoft.Authorization/locks', 'nodelete')]"
     |}]
+
+let%expect_test "parameter and external resource id shorthands" =
+  let subnet = Resource_id.subnet_param "subnetId" in
+  let zone = Resource_id.private_dns_zone_param "dnsZoneId" in
+  let custom =
+    Resource_id.of_parameter ~type_name:"Microsoft.KeyVault/vaults" "vaultId"
+  in
+  print_endline (Resource_id.type_name subnet);
+  print_endline (Arm_expression.to_string (Resource_id subnet));
+  print_endline (Resource_id.type_name zone);
+  print_endline (Arm_expression.to_string (Resource_id zone));
+  print_endline (Resource_id.type_name custom);
+  print_endline
+    (Arm_expression.to_string (Arm_expression.string_param "clientId"));
+  print_endline (Arm_expression.to_string (Arm_expression.bool_param "enable"));
+  print_endline (Arm_expression.to_string (Arm_expression.int_param "count"));
+  print_endline
+    (Arm_expression.to_string (Arm_expression.secure_string_param "secret"));
+  print_endline (Arm_expression.name_to_string (Name.param "siteName"));
+  [%expect
+    {|
+    Microsoft.Network/virtualNetworks/subnets
+    [parameters('subnetId')]
+    Microsoft.Network/privateDnsZones
+    [parameters('dnsZoneId')]
+    Microsoft.KeyVault/vaults
+    [parameters('clientId')]
+    [parameters('enable')]
+    [parameters('count')]
+    [parameters('secret')]
+    [parameters('siteName')]
+    |}]

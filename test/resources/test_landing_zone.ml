@@ -2,15 +2,8 @@ open Azf
 open Azf_resources
 
 let ( let* ) = Result.bind
-
-let endpoint_subnet =
-  Resource_id.of_expression
-    ~type_name:"Microsoft.Network/virtualNetworks/subnets"
-    (Parameter (Parameter.string "endpointSubnetId"))
-
-let dns_zone =
-  Resource_id.of_expression ~type_name:"Microsoft.Network/privateDnsZones"
-    (Parameter (Parameter.string "privateDnsZoneId"))
+let endpoint_subnet = Resource_id.subnet_param "endpointSubnetId"
+let dns_zone = Resource_id.private_dns_zone_param "privateDnsZoneId"
 
 let child ~parent ~type_name ~name ~api_version ?(expressions = []) properties =
   Child.make ~parent ~api_version ~expressions
@@ -18,6 +11,16 @@ let child ~parent ~type_name ~name ~api_version ?(expressions = []) properties =
     properties
 
 let template =
+  let* reader_role =
+    Cosmos_db.Role_definition.(
+      build
+        [
+          id "11111111-1111-1111-1111-111111111111";
+          role_name "Sample reader";
+          add_permission
+            [ "Microsoft.DocumentDB/databaseAccounts/readMetadata" ];
+        ])
+  in
   let* cosmos =
     Cosmos_db.(
       build
@@ -25,6 +28,7 @@ let template =
           name "sample-cosmos";
           capacity_mode Serverless;
           public_network_access Disabled;
+          add_role_definition reader_role;
         ])
   in
   let* logs = Log_analytics.(build [ name "sample-workspace" ]) in
@@ -43,8 +47,8 @@ let template =
           add_secret_setting "AUTH_SECRET";
           auth
             (Auth.azure_ad ~client_secret_setting_name:"AUTH_SECRET"
-               (Parameter (Parameter.string "authClientId")));
-          auth_condition (Parameter (Parameter.bool "enableAuth"));
+               (Arm_expression.string_param "authClientId"));
+          auth_condition (Arm_expression.bool_param "enableAuth");
           basic_publishing_credentials ~ftp:false ~scm:false;
           add_custom_domain "app.example.test";
           vnet_integration endpoint_subnet;
@@ -56,7 +60,7 @@ let template =
       build
         [
           name "sample-endpoint";
-          target (Web_app.resource_id site) Sites;
+          target_web_app site;
           subnet endpoint_subnet;
           add_dns_zone "site-zone" dns_zone;
         ])
@@ -66,41 +70,14 @@ let template =
       build
         [
           name "sample-diagnostics";
-          target (Web_app.resource_id site);
+          target_resource site;
           workspace logs;
           add_log (Category "AppServiceHTTPLogs");
           add_metric All_metrics;
         ])
   in
-  let cosmos_id = Cosmos_db.resource_id cosmos in
   let insights_id = App_insights.resource_id insights in
-  (* These two legacy/less-common child types have no dedicated builders. *)
-  let role =
-    child ~parent:cosmos_id
-      ~type_name:"Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions"
-      ~name:"11111111-1111-1111-1111-111111111111" ~api_version:"2022-11-15"
-      ~expressions:[ Arm_expression.Resource_id cosmos_id ]
-      (`Assoc
-         [
-           ("roleName", `String "Sample reader");
-           ("type", `String "CustomRole");
-           ("assignableScopes", `List [ `String "/" ]);
-           ( "permissions",
-             `List
-               [
-                 `Assoc
-                   [
-                     ( "dataActions",
-                       `List
-                         [
-                           `String
-                             "Microsoft.DocumentDB/databaseAccounts/readMetadata";
-                         ] );
-                     ("notDataActions", `List []);
-                   ];
-               ] );
-         ])
-  in
+  (* ProactiveDetectionConfigs is Azure export noise with no dedicated builder. *)
   let detection =
     child ~parent:insights_id
       ~type_name:"Microsoft.Insights/components/ProactiveDetectionConfigs"
@@ -127,7 +104,6 @@ let template =
     build
       [
         add_resource cosmos;
-        add_arm_resource role;
         add_resource logs;
         add_resource insights;
         add_arm_resource detection;

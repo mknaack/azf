@@ -166,7 +166,9 @@ let build transformers =
       Result.map
         (fun account_name ->
           let state = { account_name; config } in
-          Resource.make state (emit state))
+          Resource.make
+            ~id:(Resource_id.of_name ~type_name account_name)
+            state (emit state))
         (Name.check_literal validate_name name)
 
 let to_arm_resource t =

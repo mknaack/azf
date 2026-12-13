@@ -23,6 +23,16 @@ and variable = { name : string; value : t }
 (** The {!Arm_expression} helpers that ARM allows in names, e.g.
     [to_lower (format "st{0}" [ unique_string [ resource_group_id ] ])]. *)
 
+val param :
+  ?default:string ->
+  ?allowed:string list ->
+  ?description:string ->
+  ?min_length:int ->
+  ?max_length:int ->
+  string ->
+  t
+(** Shorthand for [Parameter (Parameter.string ...)]. *)
+
 val resource_group_id : t
 val resource_group_name : t
 val subscription_id : t

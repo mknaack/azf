@@ -273,12 +273,122 @@ module Database = struct
     { c with containers = c.containers @ [ container ] }
 end
 
+module Role_definition = struct
+  type kind = Custom_role | Built_in_role
+
+  type permission = {
+    data_actions : string list;
+    not_data_actions : string list;
+  }
+
+  type config = {
+    id : Name.t option;
+    role_name : string option;
+    kind : kind;
+    assignable_scopes : string list;
+    permissions : permission list;
+  }
+
+  type t = { role_id : Name.t; role_name : string; config : config }
+
+  let default =
+    {
+      id = None;
+      role_name = None;
+      kind = Custom_role;
+      assignable_scopes = [];
+      permissions = [];
+    }
+
+  let kind_to_string = function
+    | Custom_role -> "CustomRole"
+    | Built_in_role -> "BuiltInRole"
+
+  let build transformers =
+    let config = List.fold_left (fun c f -> f c) default transformers in
+    let* role_id =
+      Option.to_result ~none:(Error.Cosmos_db Missing_role_definition_id)
+        config.id
+    in
+    let* role_name =
+      Option.to_result ~none:(Error.Cosmos_db Missing_role_definition_name)
+        config.role_name
+    in
+    let has_action =
+      List.exists (fun p -> p.data_actions <> []) config.permissions
+    in
+    let* () =
+      if has_action then Ok ()
+      else error (Missing_role_definition_permissions role_name)
+    in
+    Ok { role_id; role_name; config }
+
+  let id s (c : config) = { c with id = Some (Name.Literal s) }
+  let id_of name (c : config) = { c with id = Some name }
+  let role_name s (c : config) = { c with role_name = Some s }
+  let kind k (c : config) = { c with kind = k }
+
+  let add_assignable_scope s (c : config) =
+    { c with assignable_scopes = c.assignable_scopes @ [ s ] }
+
+  let add_permission ?(not_data_actions = []) data_actions (c : config) =
+    {
+      c with
+      permissions = c.permissions @ [ { data_actions; not_data_actions } ];
+    }
+end
+
+module Role_assignment = struct
+  type role = Definition of Role_definition.t | Id of Arm_expression.t
+
+  type config = {
+    id : Name.t option;
+    role : role option;
+    principal_id : Arm_expression.t option;
+    scope : Arm_expression.t option;
+  }
+
+  type t = {
+    assignment_id : Name.t;
+    role : role;
+    principal_id : Arm_expression.t;
+    scope : Arm_expression.t option;
+  }
+
+  let default = { id = None; role = None; principal_id = None; scope = None }
+
+  let build transformers =
+    let config = List.fold_left (fun c f -> f c) default transformers in
+    let* assignment_id =
+      Option.to_result ~none:(Error.Cosmos_db Missing_role_assignment_id)
+        config.id
+    in
+    let* role =
+      Option.to_result ~none:(Error.Cosmos_db Missing_role_assignment_role)
+        config.role
+    in
+    let* principal_id =
+      Option.to_result ~none:(Error.Cosmos_db Missing_role_assignment_principal)
+        config.principal_id
+    in
+    Ok { assignment_id; role; principal_id; scope = config.scope }
+
+  let id s (c : config) = { c with id = Some (Name.Literal s) }
+  let id_of name (c : config) = { c with id = Some name }
+  let role_definition d (c : config) = { c with role = Some (Definition d) }
+  let role_definition_id e (c : config) = { c with role = Some (Id e) }
+  let principal_id e (c : config) = { c with principal_id = Some e }
+  let scope e (c : config) = { c with scope = Some e }
+end
+
 type config = {
   name : Name.t option;
   consistency : Consistency.t;
   capacity_mode : Capacity_mode.t;
   free_tier : bool;
   databases : Database.t list;
+  role_definitions : Role_definition.t list;
+  role_assignments : Role_assignment.t list;
   location : Location.t option;
   tags : (string * string) list;
   depends_on : Resource_id.t list;
@@ -302,6 +412,8 @@ type t = state Resource.t
 let type_name = "Microsoft.DocumentDB/databaseAccounts"
 let database_type_name = type_name ^ "/sqlDatabases"
 let container_type_name = database_type_name ^ "/containers"
+let role_definition_type_name = type_name ^ "/sqlRoleDefinitions"
+let role_assignment_type_name = type_name ^ "/sqlRoleAssignments"
 let api_version = "2025-04-15"
 
 let default =
@@ -311,6 +423,8 @@ let default =
     capacity_mode = Capacity_mode.Provisioned;
     free_tier = false;
     databases = [];
+    role_definitions = [];
+    role_assignments = [];
     location = None;
     tags = [];
     depends_on = [];
@@ -366,6 +480,13 @@ let consistency consistency c = { c with consistency }
 let capacity_mode capacity_mode c = { c with capacity_mode }
 let free_tier free_tier c = { c with free_tier }
 let add_database db c = { c with databases = c.databases @ [ db ] }
+
+let add_role_definition role c =
+  { c with role_definitions = c.role_definitions @ [ role ] }
+
+let add_role_assignment assignment c =
+  { c with role_assignments = c.role_assignments @ [ assignment ] }
+
 let location location c = { c with location = Some location }
 let add_tags tags c = { c with tags = c.tags @ tags }
 let add_tag key value = add_tags [ (key, value) ]
@@ -482,8 +603,77 @@ type container_properties = {
 }
 [@@deriving yojson_of]
 
-let child ~condition ~id ~parent properties =
-  Child.make ?condition ~api_version ~parent id properties
+type role_permission_json = {
+  data_actions : string list; [@key "dataActions"]
+  not_data_actions : string list; [@key "notDataActions"]
+}
+[@@deriving yojson_of]
+
+type role_definition_properties = {
+  role_name : string; [@key "roleName"]
+  type_ : string; [@key "type"]
+  assignable_scopes : string list; [@key "assignableScopes"]
+  permissions : role_permission_json list;
+}
+[@@deriving yojson_of]
+
+type role_assignment_properties = {
+  role_definition_id : Arm_expression.t; [@key "roleDefinitionId"]
+  principal_id : Arm_expression.t; [@key "principalId"]
+  scope : Arm_expression.t;
+}
+[@@deriving yojson_of]
+
+let child ?expressions ~condition ~id ~parent properties =
+  Child.make ?condition ?expressions ~api_version ~parent id properties
+
+let role_definition_resource ~condition ~account_id (role : Role_definition.t) =
+  let c = role.config in
+  let assignable_scopes =
+    match c.assignable_scopes with [] -> [ "/" ] | scopes -> scopes
+  in
+  child ~condition
+    ~id:
+      (Resource_id.child account_id ~type_name:role_definition_type_name
+         role.role_id)
+    ~parent:account_id
+    (yojson_of_role_definition_properties
+       {
+         role_name = role.role_name;
+         type_ = Role_definition.kind_to_string c.kind;
+         assignable_scopes;
+         permissions =
+           List.map
+             (fun (p : Role_definition.permission) ->
+               {
+                 data_actions = p.data_actions;
+                 not_data_actions = p.not_data_actions;
+               })
+             c.permissions;
+       })
+
+let role_assignment_resource ~condition ~account_id
+    (assignment : Role_assignment.t) =
+  let role_definition_id =
+    match assignment.role with
+    | Definition def ->
+        Arm_expression.Resource_id
+          (Resource_id.child account_id ~type_name:role_definition_type_name
+             def.role_id)
+    | Id expr -> expr
+  in
+  let scope =
+    Option.value assignment.scope
+      ~default:(Arm_expression.Resource_id account_id)
+  in
+  let expressions = [ role_definition_id; assignment.principal_id; scope ] in
+  child ~expressions ~condition
+    ~id:
+      (Resource_id.child account_id ~type_name:role_assignment_type_name
+         assignment.assignment_id)
+    ~parent:account_id
+    (yojson_of_role_assignment_properties
+       { role_definition_id; principal_id = assignment.principal_id; scope })
 
 let container_resource ~condition ~database_id (container : Container.t) =
   let c = container.config in
@@ -602,11 +792,18 @@ let account_resource { account_name; config = c } ~location : Arm_resource.t =
   }
 
 let emit state ~location =
+  let account_id = state_resource_id state in
+  let condition = state.config.condition in
   account_resource state ~location
-  :: List.concat_map
-       (database_resources ~condition:state.config.condition
-          ~account_id:(state_resource_id state))
-       state.config.databases
+  :: (List.concat_map
+        (database_resources ~condition ~account_id)
+        state.config.databases
+     @ List.map
+         (role_definition_resource ~condition ~account_id)
+         state.config.role_definitions
+     @ List.map
+         (role_assignment_resource ~condition ~account_id)
+         state.config.role_assignments)
 
 let build transformers =
   let config = List.fold_left (fun c f -> f c) default transformers in
@@ -620,12 +817,26 @@ let build transformers =
       (fun n -> Error.Cosmos_db.Duplicate_database n)
       (List.map (fun (db : Database.t) -> db.database_name) config.databases)
   in
+  let* () =
+    no_duplicates
+      (fun id -> Error.Cosmos_db.Duplicate_role_definition id)
+      (List.filter_map
+         (fun (r : Role_definition.t) -> Name.literal r.role_id)
+         config.role_definitions)
+  in
+  let* () =
+    no_duplicates
+      (fun id -> Error.Cosmos_db.Duplicate_role_assignment id)
+      (List.filter_map
+         (fun (r : Role_assignment.t) -> Name.literal r.assignment_id)
+         config.role_assignments)
+  in
   let* () = check_serverless config in
   let* () =
     Option.fold ~none:(Ok ()) ~some:Backup_policy.validate config.backup_policy
   in
   let state = { account_name; config } in
-  Ok (Resource.make state (emit state))
+  Ok (Resource.make ~id:(state_resource_id state) state (emit state))
 
 let to_arm_resources t =
   emit (Resource.state t) ~location:Arm_expression.resource_group_location

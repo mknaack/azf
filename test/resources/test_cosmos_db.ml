@@ -627,3 +627,146 @@ let%expect_test "backup policy errors" =
     Cosmos DB backup retention (24 hours) must be at least twice the backup interval (1440 minutes)
     ok
     |}]
+
+let%expect_test "SQL role definitions and assignments" =
+  let ( let* ) = Result.bind in
+  let deployment =
+    let* reader =
+      Cosmos_db.Role_definition.(
+        build
+          [
+            id "11111111-1111-1111-1111-111111111111";
+            role_name "Reader";
+            add_permission
+              [ "Microsoft.DocumentDB/databaseAccounts/readMetadata" ];
+          ])
+    in
+    let* assignment =
+      Cosmos_db.Role_assignment.(
+        build
+          [
+            id "22222222-2222-2222-2222-222222222222";
+            role_definition reader;
+            principal_id (Arm_expression.string_param "appPrincipalId");
+          ])
+    in
+    let* cosmos =
+      Cosmos_db.(
+        build
+          [
+            name "rbac-cosmos";
+            disable_local_auth true;
+            add_role_definition reader;
+            add_role_assignment assignment;
+          ])
+    in
+    Arm.(build [ add_resource cosmos ])
+  in
+  print_endline (Deployment.to_string (Result.get_ok deployment));
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "appPrincipalId": { "type": "string" } },
+      "resources": [
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts",
+          "apiVersion": "2025-04-15",
+          "name": "rbac-cosmos",
+          "location": "[resourceGroup().location]",
+          "kind": "GlobalDocumentDB",
+          "properties": {
+            "databaseAccountOfferType": "Standard",
+            "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+            "locations": [
+              {
+                "locationName": "[resourceGroup().location]",
+                "failoverPriority": 0,
+                "isZoneRedundant": false
+              }
+            ],
+            "enableFreeTier": false,
+            "disableLocalAuth": true
+          }
+        },
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions",
+          "apiVersion": "2025-04-15",
+          "name": "rbac-cosmos/11111111-1111-1111-1111-111111111111",
+          "dependsOn": [
+            "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'rbac-cosmos')]"
+          ],
+          "properties": {
+            "roleName": "Reader",
+            "type": "CustomRole",
+            "assignableScopes": [ "/" ],
+            "permissions": [
+              {
+                "dataActions": [
+                  "Microsoft.DocumentDB/databaseAccounts/readMetadata"
+                ],
+                "notDataActions": []
+              }
+            ]
+          }
+        },
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments",
+          "apiVersion": "2025-04-15",
+          "name": "rbac-cosmos/22222222-2222-2222-2222-222222222222",
+          "dependsOn": [
+            "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'rbac-cosmos')]",
+            "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions', 'rbac-cosmos', '11111111-1111-1111-1111-111111111111')]"
+          ],
+          "properties": {
+            "roleDefinitionId": "[resourceId('Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions', 'rbac-cosmos', '11111111-1111-1111-1111-111111111111')]",
+            "principalId": "[parameters('appPrincipalId')]",
+            "scope": "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'rbac-cosmos')]"
+          }
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
+let%expect_test "SQL RBAC validation errors" =
+  let show = function
+    | Ok _ -> print_endline "ok"
+    | Error e -> print_endline (Error.to_string e)
+  in
+  show (Cosmos_db.Role_definition.build []);
+  show Cosmos_db.Role_definition.(build [ id "1111" ]);
+  show Cosmos_db.Role_definition.(build [ id "1111"; role_name "Reader" ]);
+  show (Cosmos_db.Role_assignment.build []);
+  show Cosmos_db.Role_assignment.(build [ id "2222" ]);
+  show
+    Cosmos_db.Role_assignment.(
+      build [ id "2222"; role_definition_id (String "role-id") ]);
+  let role =
+    Result.get_ok
+      Cosmos_db.Role_definition.(
+        build
+          [
+            id "1111";
+            role_name "Reader";
+            add_permission
+              [ "Microsoft.DocumentDB/databaseAccounts/readMetadata" ];
+          ])
+  in
+  show
+    Cosmos_db.(
+      build
+        [
+          name "dup-cosmos"; add_role_definition role; add_role_definition role;
+        ]);
+  [%expect
+    {|
+    Cosmos DB role definition id is required
+    Cosmos DB role definition name is required
+    Cosmos DB role definition "Reader" needs at least one action
+    Cosmos DB role assignment id is required
+    Cosmos DB role assignment role definition is required
+    Cosmos DB role assignment principal id is required
+    Duplicate Cosmos DB role definition "1111"
+    |}]

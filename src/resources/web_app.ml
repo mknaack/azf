@@ -762,7 +762,10 @@ let build transformers =
   let* () = check_custom_domains config in
   let* () = check_custom_domain_plan plan config in
   let state = { app_name; plan; config } in
-  Ok (Resource.make state (emit state))
+  Ok
+    (Resource.make
+       ~id:(Resource_id.of_name ~type_name app_name)
+       state (emit state))
 
 let to_arm_resources t =
   emit (Resource.state t) ~location:Arm_expression.resource_group_location

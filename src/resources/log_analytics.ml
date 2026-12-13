@@ -124,7 +124,10 @@ let build transformers =
   let* _ = validate_retention config.retention_days in
   let* () = validate_daily_cap config.daily_cap_gb in
   let state = { workspace_name; config } in
-  Ok (Resource.make state (emit state))
+  Ok
+    (Resource.make
+       ~id:(Resource_id.of_name ~type_name workspace_name)
+       state (emit state))
 
 let to_arm_resource t =
   arm_resource (Resource.state t)

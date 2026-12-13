@@ -46,6 +46,7 @@ let ( let* ) = Result.bind
 let name name c = { c with name = Some (Name.Literal name) }
 let name_of name c = { c with name = Some name }
 let target id c = { c with target = Some id }
+let target_resource r = target (Resource.resource_id r)
 let workspace_id id c = { c with workspace = Some id }
 let workspace logs = workspace_id (Log_analytics.resource_id logs)
 let add_log log c = { c with logs = c.logs @ [ log ] }
@@ -143,6 +144,8 @@ let build transformers =
     else Ok ()
   in
   let state = { setting_name; target_id; workspace_id; config } in
-  Ok (Resource.make state (fun ~location:_ -> [ arm_resource state ]))
+  Ok
+    (Resource.make ~id:(setting_id state) state (fun ~location:_ ->
+         [ arm_resource state ]))
 
 let to_arm_resource t = arm_resource (Resource.state t)
