@@ -19,6 +19,19 @@ let does_not_end_with_space id = not (String.ends_with ~suffix:" " id)
 let valid_id id =
   id_length_is_ok id && has_no_invalid_id_chars id && does_not_end_with_space id
 
+let is_hex = function
+  | '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' -> true
+  | _ -> false
+
+let is_guid s =
+  String.length s = 36
+  && Seq.for_all
+       (fun (i, c) ->
+         match i with 8 | 13 | 18 | 23 -> c = '-' | _ -> is_hex c)
+       (String.to_seqi s)
+
+let validate_guid make s = if is_guid s then Ok s else error (make s)
+
 module Consistency = struct
   type t =
     | Eventual
@@ -302,9 +315,14 @@ module Role_definition = struct
 
   let build transformers =
     let config = List.fold_left (fun c f -> f c) default transformers in
-    let* role_id =
+    let* raw_id =
       Option.to_result ~none:(Error.Cosmos_db Missing_role_definition_id)
         config.id
+    in
+    let* role_id =
+      Name.check_literal
+        (validate_guid (fun s -> Error.Cosmos_db.Invalid_role_definition_id s))
+        raw_id
     in
     let* role_name =
       Option.to_result ~none:(Error.Cosmos_db Missing_role_definition_name)
@@ -352,9 +370,14 @@ module Role_assignment = struct
 
   let build transformers =
     let config = List.fold_left (fun c f -> f c) default transformers in
-    let* assignment_id =
+    let* raw_id =
       Option.to_result ~none:(Error.Cosmos_db Missing_role_assignment_id)
         config.id
+    in
+    let* assignment_id =
+      Name.check_literal
+        (validate_guid (fun s -> Error.Cosmos_db.Invalid_role_assignment_id s))
+        raw_id
     in
     let* role =
       Option.to_result ~none:(Error.Cosmos_db Missing_role_assignment_role)
