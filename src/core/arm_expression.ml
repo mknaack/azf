@@ -23,6 +23,21 @@ let rec of_name : Name.t -> t = function
 and of_name_variable (v : Name.variable) =
   { name = v.name; value = of_name v.value }
 
+let string_param ?default ?allowed ?description ?min_length ?max_length name =
+  Parameter
+    (Parameter.string ?default ?allowed ?description ?min_length ?max_length
+       name)
+
+let secure_string_param ?description ?min_length ?max_length name =
+  Parameter (Parameter.secure_string ?description ?min_length ?max_length name)
+
+let int_param ?default ?allowed ?description ?min_value ?max_value name =
+  Parameter
+    (Parameter.int ?default ?allowed ?description ?min_value ?max_value name)
+
+let bool_param ?default ?description name =
+  Parameter (Parameter.bool ?default ?description name)
+
 let segments id =
   List.map of_name
     (Option.to_list (Resource_id.full id)

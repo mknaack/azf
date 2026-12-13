@@ -200,3 +200,74 @@ let%expect_test "validation" =
     Diagnostic settings can't mix log categories and category groups
     Diagnostic settings target must be in the deployment's resource group
     |}]
+
+let%expect_test "target_resource uses Resource.resource_id" =
+  let logs = Result.get_ok Log_analytics.(build [ name "my-logs" ]) in
+  let cosmos = Result.get_ok Cosmos_db.(build [ name "my-cosmos" ]) in
+  let diag =
+    Result.get_ok
+      Diagnostic_settings.(
+        build
+          [
+            name "cosmos-diag";
+            target_resource cosmos;
+            workspace logs;
+            add_metric All_metrics;
+          ])
+  in
+  let deployment =
+    Result.get_ok
+      Arm.(build [ add_resource logs; add_resource cosmos; add_resource diag ])
+  in
+  print_endline (Deployment.to_string deployment);
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {},
+      "resources": [
+        {
+          "type": "Microsoft.OperationalInsights/workspaces",
+          "apiVersion": "2023-09-01",
+          "name": "my-logs",
+          "location": "[resourceGroup().location]",
+          "properties": { "sku": { "name": "PerGB2018" }, "retentionInDays": 30 }
+        },
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts",
+          "apiVersion": "2025-04-15",
+          "name": "my-cosmos",
+          "location": "[resourceGroup().location]",
+          "kind": "GlobalDocumentDB",
+          "properties": {
+            "databaseAccountOfferType": "Standard",
+            "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+            "locations": [
+              {
+                "locationName": "[resourceGroup().location]",
+                "failoverPriority": 0,
+                "isZoneRedundant": false
+              }
+            ],
+            "enableFreeTier": false
+          }
+        },
+        {
+          "type": "Microsoft.Insights/diagnosticSettings",
+          "apiVersion": "2021-05-01-preview",
+          "name": "cosmos-diag",
+          "scope": "Microsoft.DocumentDB/databaseAccounts/my-cosmos",
+          "dependsOn": [
+            "[resourceId('Microsoft.OperationalInsights/workspaces', 'my-logs')]",
+            "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'my-cosmos')]"
+          ],
+          "properties": {
+            "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', 'my-logs')]",
+            "metrics": [ { "category": "AllMetrics", "enabled": true } ]
+          }
+        }
+      ],
+      "outputs": {}
+    }
+    |}]

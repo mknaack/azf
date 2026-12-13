@@ -31,6 +31,20 @@ val of_expression : type_name:string -> Name.t -> t
 (** A full resource id, e.g. [of_expression ~type_name (Parameter subnet_id)].
     Emitted as-is instead of as a [resourceId()] call. *)
 
+val of_parameter :
+  ?default:string -> ?description:string -> type_name:string -> string -> t
+(** Shorthand for
+    [of_expression ~type_name (Name.param ?default ?description name)]. *)
+
+val subnet_param : ?default:string -> ?description:string -> string -> t
+(** A full subnet resource id from a string parameter
+    (["Microsoft.Network/virtualNetworks/subnets"]). *)
+
+val private_dns_zone_param :
+  ?default:string -> ?description:string -> string -> t
+(** A full private DNS zone resource id from a string parameter
+    (["Microsoft.Network/privateDnsZones"]). *)
+
 val extension : scope:t -> type_name:string -> Name.t -> t
 (** An extension resource applied to [scope], e.g. diagnostic settings on a web
     app. Emitted as [extensionResourceId(resourceId(...), 'type', 'name')], and

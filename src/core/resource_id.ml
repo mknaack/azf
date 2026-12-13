@@ -22,6 +22,17 @@ let in_group ?subscription ~resource_group ~type_name name =
 
 let of_expression ~type_name id = { type_name; segments = []; group = Full id }
 
+let of_parameter ?default ?description ~type_name name =
+  of_expression ~type_name (Name.param ?default ?description name)
+
+let subnet_param ?default ?description name =
+  of_parameter ?default ?description
+    ~type_name:"Microsoft.Network/virtualNetworks/subnets" name
+
+let private_dns_zone_param ?default ?description name =
+  of_parameter ?default ?description
+    ~type_name:"Microsoft.Network/privateDnsZones" name
+
 let extension ~scope ~type_name name =
   { (of_name ~type_name name) with group = Extension scope }
 

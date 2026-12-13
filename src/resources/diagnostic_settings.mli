@@ -60,6 +60,9 @@ val target : Azf.Resource_id.t -> config -> config
 (** The resource whose logs and metrics are sent, emitted as [scope]. It is
     added to [dependsOn] when it is in the same deployment. *)
 
+val target_resource : _ Resource.t -> config -> config
+(** Shorthand for [target (Resource.resource_id r)]. *)
+
 val workspace : Log_analytics.t -> config -> config
 
 val workspace_id : Azf.Resource_id.t -> config -> config

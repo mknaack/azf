@@ -186,3 +186,70 @@ let%expect_test "validation" =
     Invalid private endpoint name "-pe": must be 2-64 characters, letters, digits, underscores, periods and hyphens only, starting with a letter or digit and ending with a letter, digit or underscore
     ok
     |}]
+
+let%expect_test "typed resource targets" =
+  let subnet_id = Resource_id.subnet_param "subnetId" in
+  let plan = Result.get_ok Server_farm.(build [ name "my-plan" ]) in
+  let app =
+    Result.get_ok Web_app.(build [ name "my-app"; service_plan plan ])
+  in
+  let cosmos = Result.get_ok Cosmos_db.(build [ name "my-cosmos" ]) in
+  let storage =
+    Result.get_ok Storage_account.(build [ name "mystorageacct" ])
+  in
+  let pe_app =
+    Result.get_ok
+      Private_endpoint.(
+        build [ name "app-pe"; target_web_app app; subnet subnet_id ])
+  in
+  let pe_cosmos =
+    Result.get_ok
+      Private_endpoint.(
+        build [ name "cosmos-pe"; target_cosmos_db cosmos; subnet subnet_id ])
+  in
+  let pe_blob =
+    Result.get_ok
+      Private_endpoint.(
+        build
+          [
+            name "blob-pe";
+            target_storage_account storage Blob;
+            subnet subnet_id;
+          ])
+  in
+  let deployment =
+    Result.get_ok
+      Arm.(
+        build
+          [
+            add_resource plan;
+            add_resource app;
+            add_resource cosmos;
+            add_resource storage;
+            add_resource pe_app;
+            add_resource pe_cosmos;
+            add_resource pe_blob;
+          ])
+  in
+  let json = Yojson.Safe.from_string (Deployment.to_string deployment) in
+  let open Yojson.Safe.Util in
+  json |> member "resources" |> to_list
+  |> List.filter (fun r ->
+      member "type" r = `String "Microsoft.Network/privateEndpoints")
+  |> List.iter (fun r ->
+      let conn =
+        r |> member "properties"
+        |> member "privateLinkServiceConnections"
+        |> to_list |> List.hd |> member "properties"
+      in
+      Printf.printf "%s -> %s (%s)\n"
+        (r |> member "name" |> to_string)
+        (conn |> member "privateLinkServiceId" |> to_string)
+        (conn |> member "groupIds" |> to_list |> List.map to_string
+       |> String.concat ","));
+  [%expect
+    {|
+    app-pe -> [resourceId('Microsoft.Web/sites', 'my-app')] (sites)
+    cosmos-pe -> [resourceId('Microsoft.DocumentDB/databaseAccounts', 'my-cosmos')] (Sql)
+    blob-pe -> [resourceId('Microsoft.Storage/storageAccounts', 'mystorageacct')] (blob)
+    |}]

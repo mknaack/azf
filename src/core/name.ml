@@ -8,6 +8,11 @@ type t =
 
 and variable = { name : string; value : t }
 
+let param ?default ?allowed ?description ?min_length ?max_length name =
+  Parameter
+    (Parameter.string ?default ?allowed ?description ?min_length ?max_length
+       name)
+
 let resource_group_id = Property (Call ("resourceGroup", []), "id")
 let resource_group_name = Property (Call ("resourceGroup", []), "name")
 let subscription_id = Property (Call ("subscription", []), "subscriptionId")

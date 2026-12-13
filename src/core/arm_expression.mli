@@ -20,6 +20,33 @@ and variable = { name : string; value : t }
 val of_name : Name.t -> t
 val of_name_variable : Name.variable -> variable
 
+val string_param :
+  ?default:string ->
+  ?allowed:string list ->
+  ?description:string ->
+  ?min_length:int ->
+  ?max_length:int ->
+  string ->
+  t
+(** Shorthand for [Parameter (Parameter.string ...)]. *)
+
+val secure_string_param :
+  ?description:string -> ?min_length:int -> ?max_length:int -> string -> t
+(** Shorthand for [Parameter (Parameter.secure_string ...)]. *)
+
+val int_param :
+  ?default:int ->
+  ?allowed:int list ->
+  ?description:string ->
+  ?min_value:int ->
+  ?max_value:int ->
+  string ->
+  t
+(** Shorthand for [Parameter (Parameter.int ...)]. *)
+
+val bool_param : ?default:bool -> ?description:string -> string -> t
+(** Shorthand for [Parameter (Parameter.bool ...)]. *)
+
 val resource_ids : t -> Resource_id.t list
 (** Every resource referenced by [Resource_id] or [Reference], in order, without
     duplicates. *)

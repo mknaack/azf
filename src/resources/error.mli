@@ -115,6 +115,14 @@ module Cosmos_db : sig
         interval_minutes : int;
         retention_hours : int;
       }  (** Retention shorter than two backup intervals. *)
+    | Missing_role_definition_id
+    | Missing_role_definition_name
+    | Missing_role_definition_permissions of string
+    | Duplicate_role_definition of string
+    | Missing_role_assignment_id
+    | Missing_role_assignment_role
+    | Missing_role_assignment_principal
+    | Duplicate_role_assignment of string
 
   val to_string : t -> string
 end
