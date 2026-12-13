@@ -137,67 +137,256 @@ let template =
         add_resource endpoint;
       ])
 
-let member key json = Yojson.Safe.Util.member key json
-let as_list json = Yojson.Safe.Util.to_list json
-let as_string json = Yojson.Safe.Util.to_string json
-
-let find_resource resources type_name =
-  List.find
-    (fun resource -> member "type" resource = `String type_name)
-    resources
-
-let%expect_test
-    "representative landing zone emits every reference resource type" =
-  let deployment = Result.get_ok template in
-  let json = Yojson.Safe.from_string (Deployment.to_string deployment) in
-  let resources = as_list (member "resources" json) in
-  let types =
-    List.map (fun r -> as_string (member "type" r)) resources
-    |> List.sort_uniq String.compare
-  in
-  List.iter print_endline types;
+let%expect_test "representative landing zone" =
+  (match template with
+  | Ok d -> print_endline (Deployment.to_string d)
+  | Error e -> print_endline (Error.to_string e));
   [%expect
     {|
-    Microsoft.DocumentDB/databaseAccounts
-    Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions
-    Microsoft.Insights/components
-    Microsoft.Insights/components/ProactiveDetectionConfigs
-    Microsoft.Insights/diagnosticSettings
-    Microsoft.Network/privateEndpoints
-    Microsoft.Network/privateEndpoints/privateDnsZoneGroups
-    Microsoft.OperationalInsights/workspaces
-    Microsoft.Web/serverfarms
-    Microsoft.Web/sites
-    Microsoft.Web/sites/basicPublishingCredentialsPolicies
-    Microsoft.Web/sites/config
-    Microsoft.Web/sites/hostNameBindings
-    |}];
-  let check_dependency type_name dependency =
-    let resource = find_resource resources type_name in
-    let dependencies = as_list (member "dependsOn" resource) in
-    assert (List.mem (`String dependency) dependencies)
-  in
-  check_dependency "Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions"
-    "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'sample-cosmos')]";
-  check_dependency "Microsoft.Insights/components/ProactiveDetectionConfigs"
-    "[resourceId('Microsoft.Insights/components', 'sample-insights')]";
-  check_dependency "Microsoft.Insights/diagnosticSettings"
-    "[resourceId('Microsoft.Web/sites', 'sample-site')]";
-  check_dependency "Microsoft.Insights/diagnosticSettings"
-    "[resourceId('Microsoft.OperationalInsights/workspaces', \
-     'sample-workspace')]";
-  check_dependency "Microsoft.Network/privateEndpoints/privateDnsZoneGroups"
-    "[resourceId('Microsoft.Network/privateEndpoints', 'sample-endpoint')]";
-  assert (
-    member "type" (member "AUTH_SECRET" (member "parameters" json))
-    = `String "securestring");
-  assert (member "endpointSubnetId" (member "parameters" json) <> `Null);
-  assert (member "privateDnsZoneId" (member "parameters" json) <> `Null);
-  assert (
-    List.length
-      (List.filter
-         (fun r ->
-           member "type" r
-           = `String "Microsoft.Web/sites/basicPublishingCredentialsPolicies")
-         resources)
-    = 2)
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "endpointSubnetId": { "type": "string" },
+        "AUTH_SECRET": { "type": "securestring" },
+        "enableAuth": { "type": "bool" },
+        "authClientId": { "type": "string" },
+        "privateDnsZoneId": { "type": "string" }
+      },
+      "resources": [
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts",
+          "apiVersion": "2025-04-15",
+          "name": "sample-cosmos",
+          "location": "[resourceGroup().location]",
+          "kind": "GlobalDocumentDB",
+          "properties": {
+            "databaseAccountOfferType": "Standard",
+            "consistencyPolicy": { "defaultConsistencyLevel": "Session" },
+            "locations": [
+              {
+                "locationName": "[resourceGroup().location]",
+                "failoverPriority": 0,
+                "isZoneRedundant": false
+              }
+            ],
+            "capabilities": [ { "name": "EnableServerless" } ],
+            "enableFreeTier": false,
+            "publicNetworkAccess": "Disabled"
+          }
+        },
+        {
+          "type": "Microsoft.DocumentDB/databaseAccounts/sqlRoleDefinitions",
+          "apiVersion": "2022-11-15",
+          "name": "sample-cosmos/11111111-1111-1111-1111-111111111111",
+          "dependsOn": [
+            "[resourceId('Microsoft.DocumentDB/databaseAccounts', 'sample-cosmos')]"
+          ],
+          "properties": {
+            "roleName": "Sample reader",
+            "type": "CustomRole",
+            "assignableScopes": [ "/" ],
+            "permissions": [
+              {
+                "dataActions": [
+                  "Microsoft.DocumentDB/databaseAccounts/readMetadata"
+                ],
+                "notDataActions": []
+              }
+            ]
+          }
+        },
+        {
+          "type": "Microsoft.OperationalInsights/workspaces",
+          "apiVersion": "2023-09-01",
+          "name": "sample-workspace",
+          "location": "[resourceGroup().location]",
+          "properties": { "sku": { "name": "PerGB2018" }, "retentionInDays": 30 }
+        },
+        {
+          "type": "Microsoft.Insights/components",
+          "apiVersion": "2020-02-02",
+          "name": "sample-insights",
+          "location": "[resourceGroup().location]",
+          "kind": "web",
+          "dependsOn": [
+            "[resourceId('Microsoft.OperationalInsights/workspaces', 'sample-workspace')]"
+          ],
+          "properties": {
+            "Application_Type": "web",
+            "WorkspaceResourceId": "[resourceId('Microsoft.OperationalInsights/workspaces', 'sample-workspace')]",
+            "IngestionMode": "LogAnalytics",
+            "DisableIpMasking": false
+          }
+        },
+        {
+          "type": "Microsoft.Insights/components/ProactiveDetectionConfigs",
+          "apiVersion": "2018-05-01-preview",
+          "name": "sample-insights/sample-detection",
+          "dependsOn": [
+            "[resourceId('Microsoft.Insights/components', 'sample-insights')]"
+          ],
+          "properties": {
+            "enabled": true,
+            "customEmails": [],
+            "sendEmailsToSubscriptionOwners": false,
+            "ruleDefinitions": {
+              "Name": "sample-detection",
+              "DisplayName": "Sample detection",
+              "Description": "Sample anomaly rule",
+              "IsEnabledByDefault": true,
+              "IsHidden": false,
+              "IsInPreview": false,
+              "SupportsEmailNotifications": true
+            }
+          }
+        },
+        {
+          "type": "Microsoft.Web/serverfarms",
+          "apiVersion": "2022-09-01",
+          "name": "sample-plan",
+          "location": "[resourceGroup().location]",
+          "sku": {
+            "name": "B1",
+            "tier": "Basic",
+            "size": "B1",
+            "family": "B",
+            "capacity": 1
+          },
+          "kind": "linux",
+          "properties": { "reserved": true }
+        },
+        {
+          "type": "Microsoft.Web/sites",
+          "apiVersion": "2022-09-01",
+          "name": "sample-site",
+          "location": "[resourceGroup().location]",
+          "kind": "app,linux,container",
+          "dependsOn": [
+            "[resourceId('Microsoft.Web/serverfarms', 'sample-plan')]",
+            "[resourceId('Microsoft.Insights/components', 'sample-insights')]"
+          ],
+          "properties": {
+            "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'sample-plan')]",
+            "httpsOnly": true,
+            "publicNetworkAccess": "Disabled",
+            "virtualNetworkSubnetId": "[parameters('endpointSubnetId')]",
+            "siteConfig": {
+              "alwaysOn": false,
+              "linuxFxVersion": "DOCKER|registry.example.test/sample:1",
+              "minTlsVersion": "1.2",
+              "appSettings": [
+                {
+                  "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
+                  "value": "[reference(resourceId('Microsoft.Insights/components', 'sample-insights')).ConnectionString]"
+                },
+                { "name": "AUTH_SECRET", "value": "[parameters('AUTH_SECRET')]" }
+              ]
+            }
+          }
+        },
+        {
+          "condition": "[parameters('enableAuth')]",
+          "type": "Microsoft.Web/sites/config",
+          "apiVersion": "2022-09-01",
+          "name": "sample-site/authsettingsV2",
+          "dependsOn": [ "[resourceId('Microsoft.Web/sites', 'sample-site')]" ],
+          "properties": {
+            "platform": { "enabled": true },
+            "globalValidation": {
+              "requireAuthentication": true,
+              "unauthenticatedClientAction": "RedirectToLoginPage",
+              "redirectToProvider": "azureactivedirectory"
+            },
+            "identityProviders": {
+              "azureActiveDirectory": {
+                "enabled": true,
+                "registration": {
+                  "openIdIssuer": "[concat('https://sts.windows.net/', tenant().tenantId, '/v2.0')]",
+                  "clientId": "[parameters('authClientId')]",
+                  "clientSecretSettingName": "AUTH_SECRET"
+                },
+                "validation": {}
+              }
+            },
+            "login": { "tokenStore": { "enabled": true } },
+            "httpSettings": { "requireHttps": true }
+          }
+        },
+        {
+          "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+          "apiVersion": "2022-09-01",
+          "name": "sample-site/ftp",
+          "dependsOn": [ "[resourceId('Microsoft.Web/sites', 'sample-site')]" ],
+          "properties": { "allow": false }
+        },
+        {
+          "type": "Microsoft.Web/sites/basicPublishingCredentialsPolicies",
+          "apiVersion": "2022-09-01",
+          "name": "sample-site/scm",
+          "dependsOn": [ "[resourceId('Microsoft.Web/sites', 'sample-site')]" ],
+          "properties": { "allow": false }
+        },
+        {
+          "type": "Microsoft.Web/sites/hostNameBindings",
+          "apiVersion": "2022-09-01",
+          "name": "sample-site/app.example.test",
+          "dependsOn": [ "[resourceId('Microsoft.Web/sites', 'sample-site')]" ],
+          "properties": { "hostNameType": "Verified", "sslState": "Disabled" }
+        },
+        {
+          "type": "Microsoft.Insights/diagnosticSettings",
+          "apiVersion": "2021-05-01-preview",
+          "name": "sample-diagnostics",
+          "scope": "Microsoft.Web/sites/sample-site",
+          "dependsOn": [
+            "[resourceId('Microsoft.OperationalInsights/workspaces', 'sample-workspace')]",
+            "[resourceId('Microsoft.Web/sites', 'sample-site')]"
+          ],
+          "properties": {
+            "workspaceId": "[resourceId('Microsoft.OperationalInsights/workspaces', 'sample-workspace')]",
+            "logs": [ { "category": "AppServiceHTTPLogs", "enabled": true } ],
+            "metrics": [ { "category": "AllMetrics", "enabled": true } ]
+          }
+        },
+        {
+          "type": "Microsoft.Network/privateEndpoints",
+          "apiVersion": "2023-11-01",
+          "name": "sample-endpoint",
+          "location": "[resourceGroup().location]",
+          "dependsOn": [ "[resourceId('Microsoft.Web/sites', 'sample-site')]" ],
+          "properties": {
+            "subnet": { "id": "[parameters('endpointSubnetId')]" },
+            "privateLinkServiceConnections": [
+              {
+                "name": "sample-endpoint",
+                "properties": {
+                  "privateLinkServiceId": "[resourceId('Microsoft.Web/sites', 'sample-site')]",
+                  "groupIds": [ "sites" ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "Microsoft.Network/privateEndpoints/privateDnsZoneGroups",
+          "apiVersion": "2023-11-01",
+          "name": "sample-endpoint/default",
+          "dependsOn": [
+            "[resourceId('Microsoft.Network/privateEndpoints', 'sample-endpoint')]"
+          ],
+          "properties": {
+            "privateDnsZoneConfigs": [
+              {
+                "name": "site-zone",
+                "properties": {
+                  "privateDnsZoneId": "[parameters('privateDnsZoneId')]"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
