@@ -178,6 +178,41 @@ let%expect_test
     }
     |}]
 
+let%expect_test "parameterized location is declared on custom resource" =
+  let loc_param = Parameter.string "deployLocation" in
+  let deployment =
+    let* res =
+      Custom_resource.(
+        build
+          [
+            type_name "Microsoft.KeyVault/vaults";
+            api_version "2023-07-01";
+            name "my-vault";
+            location (Location.Parameter loc_param);
+          ])
+    in
+    Arm.(build [ add_resource res ])
+  in
+  show_deployment deployment;
+  [%expect
+    {|
+    {
+      "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": { "deployLocation": { "type": "string" } },
+      "resources": [
+        {
+          "type": "Microsoft.KeyVault/vaults",
+          "apiVersion": "2023-07-01",
+          "name": "my-vault",
+          "location": "[parameters('deployLocation')]",
+          "properties": {}
+        }
+      ],
+      "outputs": {}
+    }
+    |}]
+
 let%expect_test "custom resource validation errors" =
   let show r =
     match r with

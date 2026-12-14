@@ -88,9 +88,11 @@ let build transforms =
   in
   let props = Arm_value.Object c.properties in
   let properties = Arm_value.yojson_of_t props in
-  let references = Option.to_list c.parent @ Arm_value.resource_ids props in
-  let parameters = Arm_value.parameters props in
-  let variables = Arm_value.variables props in
+  let prop_references =
+    Option.to_list c.parent @ Arm_value.resource_ids props
+  in
+  let prop_parameters = Arm_value.parameters props in
+  let prop_variables = Arm_value.variables props in
   let emit ~location =
     let loc =
       match c.location with
@@ -101,6 +103,7 @@ let build transforms =
           | None, None -> Some location
           | _ -> None)
     in
+    let loc_list = Option.to_list loc in
     [
       Arm_resource.
         {
@@ -113,9 +116,13 @@ let build transforms =
           sku = c.sku;
           kind = c.kind;
           depends_on = c.depends_on;
-          references;
-          parameters;
-          variables;
+          references =
+            prop_references
+            @ List.concat_map Arm_expression.resource_ids loc_list;
+          parameters =
+            prop_parameters @ List.concat_map Arm_expression.parameters loc_list;
+          variables =
+            prop_variables @ List.concat_map Arm_expression.variables loc_list;
           properties;
         };
     ]
