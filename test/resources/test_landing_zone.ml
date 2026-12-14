@@ -39,11 +39,10 @@ let template =
           service_plan plan;
           runtime (Docker { image = "registry.example.test/sample"; tag = "1" });
           app_insights insights;
-          add_secret_setting "AUTH_SECRET";
           auth
-            (Auth.azure_ad ~client_secret_setting_name:"AUTH_SECRET"
+            ~condition:(Arm_expression.bool_param "enableAuth")
+            (Auth.azure_ad ~secret_setting:"AUTH_SECRET"
                (Arm_expression.string_param "authClientId"));
-          auth_condition (Arm_expression.bool_param "enableAuth");
           basic_publishing_credentials ~ftp:false ~scm:false;
           add_custom_domain "app.example.test";
           vnet_integration endpoint_subnet;

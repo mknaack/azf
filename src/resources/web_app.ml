@@ -74,6 +74,7 @@ module Auth = struct
   type azure_ad = {
     client_id : Arm_expression.t;
     client_secret_setting_name : string option;
+    client_secret_value : Arm_expression.t option;
     tenant_id : Arm_expression.t;
     allowed_audiences : Arm_expression.t list;
   }
@@ -86,16 +87,22 @@ module Auth = struct
     token_store : bool;
   }
 
-  let azure_ad ?client_secret_setting_name
+  let azure_ad ?secret_setting ?client_secret_setting_name
       ?(tenant_id = Arm_expression.tenant_id) ?(allowed_audiences = [])
       ?(unauthenticated_action = Redirect_to_login_page) ?(token_store = true)
       client_id =
+    let client_secret_setting_name, client_secret_value =
+      match secret_setting with
+      | Some name -> (Some name, Some (Arm_expression.secure_string_param name))
+      | None -> (client_secret_setting_name, None)
+    in
     {
       provider =
         Azure_ad
           {
             client_id;
             client_secret_setting_name;
+            client_secret_value;
             tenant_id;
             allowed_audiences;
           };
@@ -356,7 +363,23 @@ let add_virtual_application v c =
 let key_vault_reference_identity id c =
   { c with key_vault_reference_identity = Some id }
 
-let auth a c = { c with auth = Some a }
+let auth ?condition (a : Auth.t) c =
+  let c =
+    match a.provider with
+    | Azure_ad
+        {
+          client_secret_setting_name = Some name;
+          client_secret_value = Some value;
+          _;
+        } ->
+        add_setting name value c
+    | Azure_ad _ -> c
+  in
+  let auth_condition =
+    match condition with Some _ -> condition | None -> c.auth_condition
+  in
+  { c with auth = Some a; auth_condition }
+
 let auth_condition e c = { c with auth_condition = Some e }
 
 let basic_publishing_credentials ~ftp ~scm c =

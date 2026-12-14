@@ -888,3 +888,66 @@ let%expect_test "custom domains are validated" =
     Custom domains require a Shared or higher service plan, not F1
     SNI SSL bindings require a Basic or higher service plan, not D1
     |}]
+
+let%expect_test "auth ~condition and Auth.azure_ad ~secret_setting" =
+  let app =
+    Web_app.(
+      build
+        [
+          name "myapp";
+          service_plan (plan ~sku:B1 ());
+          auth
+            ~condition:(Arm_expression.bool_param "enableAuth")
+            (Auth.azure_ad ~secret_setting:"AUTH_SECRET"
+               (Arm_expression.string_param "clientId"));
+        ])
+  in
+  print_result app;
+  [%expect
+    {|
+    {
+      "type": "Microsoft.Web/sites",
+      "apiVersion": "2022-09-01",
+      "name": "myapp",
+      "location": "[resourceGroup().location]",
+      "kind": "app",
+      "properties": {
+        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', 'myplan')]",
+        "httpsOnly": true,
+        "siteConfig": {
+          "alwaysOn": false,
+          "minTlsVersion": "1.2",
+          "appSettings": [
+            { "name": "AUTH_SECRET", "value": "[parameters('AUTH_SECRET')]" }
+          ]
+        }
+      }
+    }
+    {
+      "condition": "[parameters('enableAuth')]",
+      "type": "Microsoft.Web/sites/config",
+      "apiVersion": "2022-09-01",
+      "name": "myapp/authsettingsV2",
+      "properties": {
+        "platform": { "enabled": true },
+        "globalValidation": {
+          "requireAuthentication": true,
+          "unauthenticatedClientAction": "RedirectToLoginPage",
+          "redirectToProvider": "azureactivedirectory"
+        },
+        "identityProviders": {
+          "azureActiveDirectory": {
+            "enabled": true,
+            "registration": {
+              "openIdIssuer": "[concat('https://sts.windows.net/', tenant().tenantId, '/v2.0')]",
+              "clientId": "[parameters('clientId')]",
+              "clientSecretSettingName": "AUTH_SECRET"
+            },
+            "validation": {}
+          }
+        },
+        "login": { "tokenStore": { "enabled": true } },
+        "httpSettings": { "requireHttps": true }
+      }
+    }
+    |}]
