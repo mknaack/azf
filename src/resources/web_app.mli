@@ -102,6 +102,7 @@ module Auth : sig
     provider : provider;
     unauthenticated_action : unauthenticated_action;
     token_store : bool;
+    condition : Azf.Arm_expression.t option;
   }
 
   val azure_ad :
@@ -119,6 +120,11 @@ module Auth : sig
       to reference an app setting added separately. [tenant_id] defaults to
       {!Azf.Arm_expression.tenant_id}, [unauthenticated_action] to
       [Redirect_to_login_page] and [token_store] to [true]. *)
+
+  val when_ : Azf.Arm_expression.t -> t -> t
+  (** Deploys the [authsettingsV2] child only when this is true, e.g.
+      [Arm_expression.bool_param "enableAuth"]. Combined with the web app's
+      {!val-condition} (and any earlier {!when_}) by [and()]. *)
 end
 
 module Custom_domain : sig
@@ -162,7 +168,6 @@ type config = {
   virtual_applications : Virtual_application.t list;
   key_vault_reference_identity : Azf.Resource_id.t option;
   auth : Auth.t option;
-  auth_condition : Azf.Arm_expression.t option;
   basic_publishing_credentials : publishing_credentials option;
   custom_domains : Custom_domain.t list;
 }
@@ -305,16 +310,10 @@ val key_vault_reference_identity : Azf.Resource_id.t -> config -> config
 val public_network_access : Network_access.t -> config -> config
 (** [publicNetworkAccess], e.g. [Disabled] with a {!Private_endpoint}. *)
 
-val auth : ?condition:Azf.Arm_expression.t -> Auth.t -> config -> config
-(** Adds the [authsettingsV2] child. When [~condition] is given, deploys the
-    child only when it is true (combined with {!val-condition} by [and()]). A
-    [client_secret_setting_name] must be one of the app settings, e.g. added via
-    {!Auth.val-azure_ad}'s [~secret_setting] or {!add_secret_setting}. *)
-
-val auth_condition : Azf.Arm_expression.t -> config -> config
-(** Deploys the [authsettingsV2] child only when this is true, e.g.
-    [Parameter enable_authentication]. Combined with {!val-condition} by
-    [and()]. Equivalent to passing [~condition] to {!val-auth}. *)
+val auth : Auth.t -> config -> config
+(** Adds the [authsettingsV2] child. A [client_secret_setting_name] must be one
+    of the app settings, e.g. added via {!Auth.val-azure_ad}'s [~secret_setting]
+    or {!add_secret_setting}. *)
 
 val basic_publishing_credentials : ftp:bool -> scm:bool -> config -> config
 (** Adds the [ftp] and [scm] [basicPublishingCredentialsPolicies] children;

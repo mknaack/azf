@@ -85,6 +85,7 @@ module Auth = struct
     provider : provider;
     unauthenticated_action : unauthenticated_action;
     token_store : bool;
+    condition : Arm_expression.t option;
   }
 
   let azure_ad ?secret_setting ?client_secret_setting_name
@@ -108,7 +109,16 @@ module Auth = struct
           };
       unauthenticated_action;
       token_store;
+      condition = None;
     }
+
+  let when_ cond t =
+    let condition =
+      match t.condition with
+      | Some prev -> Some (Arm_expression.Call ("and", [ prev; cond ]))
+      | None -> Some cond
+    in
+    { t with condition }
 end
 
 module Custom_domain = struct
@@ -148,7 +158,6 @@ type config = {
   virtual_applications : Virtual_application.t list;
   key_vault_reference_identity : Resource_id.t option;
   auth : Auth.t option;
-  auth_condition : Arm_expression.t option;
   basic_publishing_credentials : publishing_credentials option;
   custom_domains : Custom_domain.t list;
 }
@@ -190,7 +199,6 @@ let default =
     virtual_applications = [];
     key_vault_reference_identity = None;
     auth = None;
-    auth_condition = None;
     basic_publishing_credentials = None;
     custom_domains = [];
   }
@@ -363,7 +371,7 @@ let add_virtual_application v c =
 let key_vault_reference_identity id c =
   { c with key_vault_reference_identity = Some id }
 
-let auth ?condition (a : Auth.t) c =
+let auth (a : Auth.t) c =
   let c =
     match a.provider with
     | Azure_ad
@@ -375,12 +383,7 @@ let auth ?condition (a : Auth.t) c =
         add_setting name value c
     | Azure_ad _ -> c
   in
-  let auth_condition =
-    match condition with Some _ -> condition | None -> c.auth_condition
-  in
-  { c with auth = Some a; auth_condition }
-
-let auth_condition e c = { c with auth_condition = Some e }
+  { c with auth = Some a }
 
 let basic_publishing_credentials ~ftp ~scm c =
   { c with basic_publishing_credentials = Some { ftp; scm } }
@@ -729,11 +732,11 @@ let child_resources { app_name; config = c; _ } =
   in
   let auth =
     Option.map
-      (fun a ->
+      (fun (a : Auth.t) ->
         let properties, expressions =
           auth_properties ~https_only:c.https_only a
         in
-        child ?condition:c.auth_condition ~expressions "config" "authsettingsV2"
+        child ?condition:a.condition ~expressions "config" "authsettingsV2"
           properties)
       c.auth
   in

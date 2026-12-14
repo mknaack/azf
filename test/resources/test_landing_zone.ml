@@ -40,9 +40,9 @@ let template =
           runtime (Docker { image = "registry.example.test/sample"; tag = "1" });
           app_insights insights;
           auth
-            ~condition:(Arm_expression.bool_param "enableAuth")
             (Auth.azure_ad ~secret_setting:"AUTH_SECRET"
-               (Arm_expression.string_param "authClientId"));
+               (Arm_expression.string_param "authClientId")
+            |> Auth.when_ (Arm_expression.bool_param "enableAuth"));
           basic_publishing_credentials ~ftp:false ~scm:false;
           add_custom_domain "app.example.test";
           vnet_integration endpoint_subnet;

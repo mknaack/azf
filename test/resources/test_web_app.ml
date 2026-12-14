@@ -746,8 +746,8 @@ let%expect_test "child resources" =
                  "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
                ~allowed_audiences:[ String "api://myapp" ]
                ~unauthenticated_action:Return_401
-               (Parameter (Parameter.string "clientId")));
-          auth_condition (Parameter enable_auth);
+               (Parameter (Parameter.string "clientId"))
+            |> Auth.when_ (Parameter enable_auth));
           basic_publishing_credentials ~ftp:false ~scm:false;
           add_custom_domain "www.example.com";
           add_custom_domain ~ssl:(Sni (String "ABC123")) "api.example.com";
@@ -889,7 +889,7 @@ let%expect_test "custom domains are validated" =
     SNI SSL bindings require a Basic or higher service plan, not D1
     |}]
 
-let%expect_test "auth ~condition and Auth.azure_ad ~secret_setting" =
+let%expect_test "Auth.when_ and Auth.azure_ad ~secret_setting" =
   let app =
     Web_app.(
       build
@@ -897,9 +897,9 @@ let%expect_test "auth ~condition and Auth.azure_ad ~secret_setting" =
           name "myapp";
           service_plan (plan ~sku:B1 ());
           auth
-            ~condition:(Arm_expression.bool_param "enableAuth")
             (Auth.azure_ad ~secret_setting:"AUTH_SECRET"
-               (Arm_expression.string_param "clientId"));
+               (Arm_expression.string_param "clientId")
+            |> Auth.when_ (Arm_expression.bool_param "enableAuth"));
         ])
   in
   print_result app;
