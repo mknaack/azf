@@ -80,7 +80,9 @@ let build transforms =
   let* id =
     match (c.parent, c.scope) with
     | Some _, Some _ -> error Parent_and_scope
-    | Some parent, None -> Ok (Resource_id.child parent ~type_name name)
+    | Some parent, None ->
+        if Resource_id.is_external parent then error External_parent
+        else Ok (Resource_id.child parent ~type_name name)
     | None, Some scope ->
         if Resource_id.is_external scope then error External_scope
         else Ok (Resource_id.extension ~scope ~type_name name)
