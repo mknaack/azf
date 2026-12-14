@@ -154,6 +154,19 @@ module Diagnostic_settings : sig
   val to_string : t -> string
 end
 
+module Custom_resource : sig
+  type t =
+    | Missing_type_name
+    | Missing_api_version
+    | Missing_name
+    | Parent_and_scope
+        (** Both [parent] and [scope] were set on the same resource. *)
+    | External_scope
+        (** The scope is in another resource group; [scope] can't reach it. *)
+
+  val to_string : t -> string
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -164,5 +177,6 @@ type t =
   | Cosmos_db of Cosmos_db.t
   | Private_endpoint of Private_endpoint.t
   | Diagnostic_settings of Diagnostic_settings.t
+  | Custom_resource of Custom_resource.t
 
 val to_string : t -> string

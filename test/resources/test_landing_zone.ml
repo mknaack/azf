@@ -5,11 +5,6 @@ let ( let* ) = Result.bind
 let endpoint_subnet = Resource_id.subnet_param "endpointSubnetId"
 let dns_zone = Resource_id.private_dns_zone_param "privateDnsZoneId"
 
-let child ~parent ~type_name ~name ~api_version ?(expressions = []) properties =
-  Child.make ~parent ~api_version ~expressions
-    (Resource_id.child parent ~type_name (Literal name))
-    properties
-
 let template =
   let* reader_role =
     Cosmos_db.Role_definition.(
@@ -76,29 +71,34 @@ let template =
           add_metric All_metrics;
         ])
   in
-  let insights_id = App_insights.resource_id insights in
   (* ProactiveDetectionConfigs is Azure export noise with no dedicated builder. *)
-  let detection =
-    child ~parent:insights_id
-      ~type_name:"Microsoft.Insights/components/ProactiveDetectionConfigs"
-      ~name:"sample-detection" ~api_version:"2018-05-01-preview"
-      (`Assoc
-         [
-           ("enabled", `Bool true);
-           ("customEmails", `List []);
-           ("sendEmailsToSubscriptionOwners", `Bool false);
-           ( "ruleDefinitions",
-             `Assoc
-               [
-                 ("Name", `String "sample-detection");
-                 ("DisplayName", `String "Sample detection");
-                 ("Description", `String "Sample anomaly rule");
-                 ("IsEnabledByDefault", `Bool true);
-                 ("IsHidden", `Bool false);
-                 ("IsInPreview", `Bool false);
-                 ("SupportsEmailNotifications", `Bool true);
-               ] );
-         ])
+  let* detection =
+    Custom_resource.(
+      build
+        [
+          parent insights;
+          type_name "Microsoft.Insights/components/ProactiveDetectionConfigs";
+          api_version "2018-05-01-preview";
+          name "sample-detection";
+          properties
+            Arm_value.
+              [
+                ("enabled", Bool true);
+                ("customEmails", List []);
+                ("sendEmailsToSubscriptionOwners", Bool false);
+                ( "ruleDefinitions",
+                  Object
+                    [
+                      ("Name", String "sample-detection");
+                      ("DisplayName", String "Sample detection");
+                      ("Description", String "Sample anomaly rule");
+                      ("IsEnabledByDefault", Bool true);
+                      ("IsHidden", Bool false);
+                      ("IsInPreview", Bool false);
+                      ("SupportsEmailNotifications", Bool true);
+                    ] );
+              ];
+        ])
   in
   Arm.(
     build
@@ -106,7 +106,7 @@ let template =
         add_resource cosmos;
         add_resource logs;
         add_resource insights;
-        add_arm_resource detection;
+        add_resource detection;
         add_resource plan;
         add_resource site;
         add_resource diagnostics;
