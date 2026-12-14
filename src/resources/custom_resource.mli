@@ -23,7 +23,7 @@ type t = unit Resource.t
 val build : (config -> config) list -> (t, Error.t) result
 (** Requires {!type_name}, {!api_version} and {!name} (or {!name_expr}). Fails
     if both {!parent}/{!parent_id} and {!scope}/{!scope_id} are set, or if
-    {!scope_id} is external. *)
+    {!parent_id} or {!scope_id} is external. *)
 
 val type_name : string -> config -> config
 (** Full ARM resource type, e.g. ["Microsoft.KeyVault/vaults"] or
@@ -40,8 +40,8 @@ val parent : _ Resource.t -> config -> config
 (** Emit as a child of this resource (with an automatic [dependsOn]). *)
 
 val parent_id : Azf.Resource_id.t -> config -> config
-(** Emit as a child of this resource id (with an automatic [dependsOn] when in
-    the same deployment). *)
+(** Emit as a child of this resource id (must be in the same resource group,
+    with an automatic [dependsOn] when in the same deployment). *)
 
 val scope : _ Resource.t -> config -> config
 (** Emit as an extension resource scoped to this resource. *)

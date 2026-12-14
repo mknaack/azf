@@ -339,6 +339,7 @@ module Custom_resource = struct
     | Missing_api_version
     | Missing_name
     | Parent_and_scope
+    | External_parent
     | External_scope
 
   let to_string = function
@@ -346,6 +347,8 @@ module Custom_resource = struct
     | Missing_api_version -> "Custom resource API version is required"
     | Missing_name -> "Custom resource name is required"
     | Parent_and_scope -> "Custom resource can't set both parent and scope"
+    | External_parent ->
+        "Custom resource parent must be in the deployment's resource group"
     | External_scope ->
         "Custom resource scope must be in the deployment's resource group"
 end

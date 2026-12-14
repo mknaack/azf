@@ -240,6 +240,15 @@ let%expect_test "custom resource validation errors" =
     Custom_resource.(
       build
         [
+          type_name "Microsoft.Network/virtualNetworks/subnets";
+          api_version "2023-11-01";
+          name "s1";
+          parent_id ext;
+        ]);
+  show
+    Custom_resource.(
+      build
+        [
           type_name "Microsoft.Authorization/locks";
           api_version "2020-05-01";
           name "lock";
@@ -251,5 +260,6 @@ let%expect_test "custom resource validation errors" =
     Custom resource API version is required
     Custom resource name is required
     Custom resource can't set both parent and scope
+    Custom resource parent must be in the deployment's resource group
     Custom resource scope must be in the deployment's resource group
     |}]

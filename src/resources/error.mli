@@ -161,6 +161,8 @@ module Custom_resource : sig
     | Missing_name
     | Parent_and_scope
         (** Both [parent] and [scope] were set on the same resource. *)
+    | External_parent
+        (** The parent is in another resource group or a full external id. *)
     | External_scope
         (** The scope is in another resource group; [scope] can't reach it. *)
 
