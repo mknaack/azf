@@ -333,6 +333,23 @@ module Diagnostic_settings = struct
         "Diagnostic settings need at least one log or metric category"
 end
 
+module Custom_resource = struct
+  type t =
+    | Missing_type_name
+    | Missing_api_version
+    | Missing_name
+    | Parent_and_scope
+    | External_scope
+
+  let to_string = function
+    | Missing_type_name -> "Custom resource type name is required"
+    | Missing_api_version -> "Custom resource API version is required"
+    | Missing_name -> "Custom resource name is required"
+    | Parent_and_scope -> "Custom resource can't set both parent and scope"
+    | External_scope ->
+        "Custom resource scope must be in the deployment's resource group"
+end
+
 type t =
   | Storage_account of Storage_account.t
   | Server_farm of Server_farm.t
@@ -343,6 +360,7 @@ type t =
   | Cosmos_db of Cosmos_db.t
   | Private_endpoint of Private_endpoint.t
   | Diagnostic_settings of Diagnostic_settings.t
+  | Custom_resource of Custom_resource.t
 
 let to_string = function
   | Storage_account e -> Storage_account.to_string e
@@ -354,3 +372,4 @@ let to_string = function
   | Cosmos_db e -> Cosmos_db.to_string e
   | Private_endpoint e -> Private_endpoint.to_string e
   | Diagnostic_settings e -> Diagnostic_settings.to_string e
+  | Custom_resource e -> Custom_resource.to_string e

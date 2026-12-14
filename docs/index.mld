@@ -29,13 +29,13 @@ let () = Arm.quick_write "myFirstTemplate" deployment
 
 The template model, independent of any resource.
 
-{!modules: Azf.Deployment Azf.Arm_resource Azf.Arm_expression Azf.Name Azf.Location Azf.Parameter Azf.Variable Azf.Output Azf.Identity Azf.Resource_id Azf.Sku}
+{!modules: Azf.Deployment Azf.Arm_resource Azf.Arm_expression Azf.Arm_value Azf.Name Azf.Location Azf.Parameter Azf.Variable Azf.Output Azf.Identity Azf.Resource_id Azf.Sku}
 
 {2 [azf.resources]}
 
 Builders for Azure resources, combined into a deployment by {!Azf_resources.Arm}.
 
-{!modules: Azf_resources.Arm Azf_resources.Resource Azf_resources.Error Azf_resources.Storage_account Azf_resources.Server_farm Azf_resources.Web_app Azf_resources.Log_analytics Azf_resources.App_insights Azf_resources.Cosmos_db}
+{!modules: Azf_resources.Arm Azf_resources.Resource Azf_resources.Error Azf_resources.Storage_account Azf_resources.Server_farm Azf_resources.Web_app Azf_resources.Log_analytics Azf_resources.App_insights Azf_resources.Cosmos_db Azf_resources.Private_endpoint Azf_resources.Diagnostic_settings Azf_resources.Custom_resource}
 
 {2 [azf.deploy]}
 
